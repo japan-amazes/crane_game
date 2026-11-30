@@ -230,7 +230,7 @@ export function createScene(THREE, canvas) {
     }
     const mesh = new THREE.Mesh(geo, mat);
     if (p.floor) mesh.userData.floor = true;
-    if (p.hideInView) mesh.visible = false;   // 試験：描かない部品（アームの上に突き出た棒）
+    if (p.hideInView) mesh.userData.armPole = true;   // アームの上に突き出た棒：デフォルトのときだけ隠す（updateGantry）
     if (p.type === 'rod') {
       // 2点を結ぶ棒（from → to）
       const a = new THREE.Vector3(...p.from), b = new THREE.Vector3(...p.to);
@@ -286,12 +286,13 @@ export function createScene(THREE, canvas) {
   }
   function updateGantry(armGroup) {
     const on = USE_GANTRY && theme === 'royal' && round && armGroup;
+    // 今までの吊り元（灰色の箱）と上に伸びる棒：デフォルトではレール・台車・軸に置き換えるので隠す。キュート・クールでは表示する
+    if (armGroup) for (const c of armGroup.children) c.visible = !on;
     if (on && !gantry) { gantry = buildGantry(); scene.add(gantry); }
     if (!gantry) return;
     gantry.visible = !!on;
     if (!on) return;
     const a = armGroup.position, g = GANTRY, u = gantry.userData;
-    armGroup.children[0].visible = false;   // 今の灰色の箱は、鎖を吊る金具に置き換える
     u.beam.position.z = a.z;
     u.car.position.x = a.x; u.car.position.z = a.z;
     u.cap.position.set(a.x, a.y + g.capH / 2, a.z);

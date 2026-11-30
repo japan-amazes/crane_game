@@ -320,7 +320,10 @@ async function boot() {
       } catch { /* 保存できない環境 */ }
       location.reload();
     },
-    { dev: DEV_MODE, onRetry: () => restart(true), stageName: () => `STAGE ${progress.stage + 1}`, isTraining: () => training, setTraining: on => { training = on; updatePrizeBadge(); if (round) { setStatus(); showStageLabel(); } } });
+    { dev: DEV_MODE, onRetry: () => restart(true), stageName: () => `STAGE ${progress.stage + 1}`, isTraining: () => training, setTraining: on => { training = on; updatePrizeBadge(); if (round) { setStatus(); showStageLabel(); } },
+      // 開発用：周回の切り替え（マイボックスは消さない）。フック・景品・板のすべりにくさをその周のものにして、今のステージをやり直す
+      getRound: () => progress.round,
+      setRound: i => { progress.devSetRound(i); debug.setBase(stageBase()); restart(false); updatePrizeBadge(); } });
   // 「特訓」ボタン：全コンプリートで開放（開発中は常に表示）
   const btnDebug = document.getElementById('btnDebug');
   // 開放されてまだ押していないときは、光らせて「NEW」を付ける

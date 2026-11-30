@@ -162,6 +162,16 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
     });
     container.appendChild(unlRow);
 
+    // 開発用：1周目・2周目を切り替える（マイボックスは消さない）
+    if (dev && opts.getRound && opts.setRound) {
+      const rr = el('div', 'dbg-row dbg-round');
+      rr.innerHTML = '<span class="dbg-label">開発用：周回</span> <button data-r="0">1周目</button><button data-r="1">2周目</button>';
+      const mark = () => rr.querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.r) === opts.getRound()));
+      rr.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { opts.setRound(Number(b.dataset.r)); mark(); }));
+      mark();
+      container.appendChild(rr);
+    }
+
     // 最初の状態に戻す（テスト用）：アプリを初めて開いたときの状態にして、トップ画面からやり直す
     if (onStageReset && dev) {
       const resetAll = el('button', 'dbg-reset-all');
@@ -287,7 +297,9 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
     for (const [path, { input, item }] of Object.entries(inputs)) {
       setPath(p, path, item.options ? input.value : Number(input.value));
     }
-    applyChainRatio(p);
+    // ステージでチェーンの長さが決まっているときは、チェーン・下降制限・リングを変えていなければそのまま使う（currentPreset と同じ）
+    const fixed = p.chain.fixedLength && !['chain.lengthRatio', 'arm.dropLimit', 'ring.diameter'].some(k => k in overrides);
+    if (!fixed) applyChainRatio(p);
     // チェーンの長さの横に、実際の長さ（cm）
     const cl = inputs['chain.lengthRatio'];
     if (cl) cl.input.closest('.dbg-row').querySelector('.dbg-value').textContent = ` ${cl.input.value}（${p.chain.length.toFixed(1)} cm）`;

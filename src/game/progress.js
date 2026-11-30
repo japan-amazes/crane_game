@@ -249,6 +249,15 @@ export function createProgress(stageTotal) {
       save();
     },
 
+    // 開発用：周（ラウンド）だけを切り替える。マイボックス・コンプリートは消さない。ステージに出ていた景品は引き直す
+    devSetRound(i) {
+      st.round = Math.min(Math.max(0, Number(i) || 0), ROUNDS.length - 1);
+      setRound(st.round);
+      st.prizes = {};
+      st.roundPick = false;
+      save();
+    },
+
     // ---- コレクション ----
     // 獲得した景品を入れる。戻り値：{ isNew, points, completedCat, allComplete, trainingNew, nextRound }
     //   nextRound：自動で進んだラウンド（ラウンド1を初めてそろえたとき）。それ以外の全コンプリートは選ぶ画面（roundPickPending）

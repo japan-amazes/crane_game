@@ -10,6 +10,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="フック王">
+<!-- ホーム画面に追加して開いたとき、ブラウザのバーを出さない（アプリに近い見え方） -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:,">
 <!-- 画面の文字と景品パネルの商品名のフォント（M PLUS Rounded 1c）。vendor/ に同梱（電波がなくても使える）。読めないときは普通のフォントで表示 -->
 <link rel="stylesheet" href="./vendor/fonts/m-plus-rounded-1c/500.css">
@@ -46,11 +50,11 @@
   #view { height: 100%; aspect-ratio: 4 / 5; width: auto; max-width: 100%; margin: 0 auto; display: block; touch-action: none;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   /* 下の帯：右から左へ文字を流し続ける（押しても下の画面に届くように、帯自体は押せない） */
-  #ticker { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; overflow: hidden; pointer-events: none;
-    background: linear-gradient(90deg, #ff3f8ecc, #ff7ab8cc, #ff3f8ecc); border-top: 2px solid #ffd1e8; }
-  #ticker[hidden] { display: none; }
+  #ticker { position: relative; height: 24px; margin: 0 0 6px; border-radius: 8px; overflow: hidden; pointer-events: none;
+    background: linear-gradient(90deg, #ff3f8ecc, #ff7ab8cc, #ff3f8ecc); border: 1px solid #ffd1e8; }
+  #ticker[hidden] { display: block; visibility: hidden; }   /* 消えても場所は残す（ボタンが動かないように） */
   /* 文字の左に帯の幅ぶんの余白を付け、横にずらすだけで流す（位置を計算し直さないので、iPhoneでも1周の切れ目でちらつかない） */
-  #ticker span { display: inline-block; padding-left: 100%; white-space: nowrap; line-height: 24px;
+  #ticker span { display: inline-block; padding-left: 100%; white-space: nowrap; line-height: 22px;
     font-size: 14px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #0006;
     will-change: transform; animation: ticker 9s linear infinite; }
   @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-100%); } }
@@ -378,6 +382,8 @@
   .dbg-sub { display: block; font-size: 12px; color: var(--sub); }
   .dbg-group { margin: 18px 0 6px; font-weight: 800; color: var(--pink); }
   .dbg-row { padding: 6px 0; border-bottom: 1px solid #3a2560; }
+  .dbg-round button { margin-left: 8px; padding: 5px 14px; }
+  .dbg-round button.on { border-color: var(--gold); box-shadow: 0 0 8px var(--gold); }
   .dbg-row.changed .dbg-label { color: var(--gold); }
   .dbg-label { font-size: 13px; margin-bottom: 4px; }
   .dbg-value { color: var(--sub); }
@@ -587,10 +593,10 @@
     <div id="topBtns"><button id="btnDebug">🎯 特訓</button><button id="btnSettings">⚙ 設定</button></div>
     <div id="hud"></div>
     <div id="result" hidden></div>
-    <!-- 筐体の画面のいちばん下の帯：文字を流す（①を押す前だけ表示） -->
-    <div id="ticker"><span>※※　画面タップ(長押し)でフックを確認出来ます　※※</span></div>
   </div>
   <div id="controls">
+    <!-- ボタンの画面のいちばん上の帯：文字を流す（①を押す前だけ表示。消えても場所は残す） -->
+    <div id="ticker"><span>※※　画面タップ(長押し)でフックを確認出来ます　※※</span></div>
     <div class="views">
       <button data-cam="normal" class="active">ノーマル</button>
       <button data-cam="front">正面ズーム</button>

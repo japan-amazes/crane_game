@@ -601,21 +601,26 @@ async function boot() {
     if (!document.body.classList.contains('full-layout')) return;
     const short = window.innerHeight < 700;   // 縦が短い画面は帯と余白を少し詰める
     // 下部外装の装飾の内側の平面（view.consoleRect）に、案内帯とボタンを収める
+    //   ボタンは決まった大きさ（DESIGN_W の幅）で並べてから、平面に入るように丸ごと縮小する（大きくはしない）
     const TICKER_H = short ? 18 : 20, TICKER_GAP = short ? 4 : 6;
     const IN_TOP = 3, IN_SIDE = short ? 4 : 6, IN_BOTTOM = short ? 5 : 8;   // 平面の端からの余白（下は王冠・月桂樹の装飾との間）
-    const ctl = document.getElementById('controls'), tk = document.getElementById('ticker');
-    ctl.style.height = 'auto'; ctl.style.top = '0px'; ctl.style.bottom = 'auto';
-    const need = ctl.offsetHeight;   // ボタンに必要な高さ
     const ROW_GAP = short ? 6 : 10;   // ①② の段と下の段の間の最小の間（下の段は平面の下の端に寄せる）
-    view.setControlsReserve(IN_TOP + TICKER_H + TICKER_GAP + need + ROW_GAP + IN_BOTTOM);
+    const DESIGN_W = 322;             // 390×844 で並べたときの幅
+    const ctl = document.getElementById('controls'), tk = document.getElementById('ticker');
+    ctl.style.transform = tk.style.transform = 'none';
+    const measure = w => { ctl.style.width = w + 'px'; ctl.style.height = 'auto'; ctl.style.top = '0px'; ctl.style.bottom = 'auto'; return ctl.offsetHeight; };
+    view.setControlsReserve(IN_TOP + TICKER_H + TICKER_GAP + measure(DESIGN_W) + ROW_GAP + IN_BOTTOM);
     const r = view.consoleRect();
-    const left = r.left + IN_SIDE, width = r.width - IN_SIDE * 2;
-    const tkTop = r.top + IN_TOP, ctlTop = tkTop + TICKER_H + TICKER_GAP;
-    ctl.style.left = left + 'px'; ctl.style.width = width + 'px';
-    ctl.style.top = ctlTop + 'px';
-    ctl.style.height = (r.bottom - IN_BOTTOM - ctlTop) + 'px';
-    tk.style.left = left + 'px'; tk.style.width = width + 'px'; tk.style.right = 'auto';
-    tk.style.top = tkTop + 'px'; tk.style.height = TICKER_H + 'px';
+    const width = r.width - IN_SIDE * 2, height = r.bottom - IN_BOTTOM - (r.top + IN_TOP);
+    const layW = Math.max(width, DESIGN_W);   // 平面が広いときは、その幅で並べる（今までどおり）
+    const needAll = TICKER_H + TICKER_GAP + measure(layW) + ROW_GAP;
+    let sc = Math.min(1, width / layW, height / needAll);   // 入りきらないときだけ縮小
+    if (sc > 0.985) sc = 1;   // ほんの少しなら縮小しない（文字がぼやけないように）
+    const left = r.left + IN_SIDE + (width - layW * sc) / 2, top = r.top + IN_TOP;
+    for (const el of [ctl, tk]) { el.style.transformOrigin = '0 0'; el.style.transform = sc < 1 ? `scale(${sc})` : 'none'; el.style.left = left + 'px'; el.style.width = layW + 'px'; el.style.right = 'auto'; }
+    tk.style.top = top + 'px'; tk.style.height = TICKER_H + 'px';
+    ctl.style.top = (top + (TICKER_H + TICKER_GAP) * sc) + 'px';
+    ctl.style.height = ((height / sc) - TICKER_H - TICKER_GAP) + 'px';   // 下の段は、この高さの下の端に寄る
     window.__layout = r;
     layout2D();
   }

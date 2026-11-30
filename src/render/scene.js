@@ -478,16 +478,19 @@ export function createScene(THREE, canvas) {
     //   中・近い：全体と同じ横の画角・高さ・水平な視線のまま前へ寄る。上のプレイ領域の中央に、板からアームまで（y ≒ 22）が来るようにずらす
     const L = layoutFull();
     const full = L.pose;
-    const tH = Math.tan(L.hHalf);
-    const zNear = NEAR_VIEW.width / 2 / tH;                 // z = 0 で横 NEAR_VIEW.width cm が画面幅になる距離
-    const horiz = z => {
-      const p = { fov: full.fov, pos: new THREE.Vector3(0, FULL_VIEW.y, z), look: new THREE.Vector3(0, FULL_VIEW.y, -100) };
-      const t = Math.tan(full.fov * Math.PI / 360);
-      const f0 = 0.5 - ((NEAR_VIEW.centerY - FULL_VIEW.y) / z) / t / 2;   // y = centerY（z = 0）の、ずらす前の位置
-      p.offY = f0 - L.playCenter;
-      return p;
-    };
-    const front = camDistance === 2 ? horiz(zNear) : camDistance === 1 ? horiz((zNear + FULL_VIEW.z) / 2) : full;
+    const tH = Math.tan(L.hHalf), tV = Math.tan(full.fov * Math.PI / 360);
+    // 中：手前のガラス面（柱の内側の開口部 x ±17.4、y 0〜48、z = 15.5）が、上のプレイ領域にちょうど丸ごと入る距離
+    //   視線は水平、高さは開口部の真ん中（y 24）。開口部の真ん中が、プレイ領域の真ん中に来るようにずらす
+    const OPEN = { halfW: 17.4, bottom: 0, top: 48, z: 15.5 };
+    const midY = (OPEN.top + OPEN.bottom) / 2;
+    const dzMid = Math.max(OPEN.halfW / (tH * 0.98), (OPEN.top - OPEN.bottom) / 2 / (tV * L.consoleTop * 0.96));
+    const mid = { fov: full.fov, pos: new THREE.Vector3(0, midY, OPEN.z + dzMid), look: new THREE.Vector3(0, midY, -100), offY: 0.5 - L.playCenter };
+    // 近い：中から、フックに向かって 1.2 倍に寄る（フックは画面の同じ位置のまま、まわりが大きくなる）
+    const NEAR_ZOOM = 1.2;
+    const hookPt = new THREE.Vector3(h.x, h.y, h.z);
+    const nearPos = hookPt.clone().add(mid.pos.clone().sub(hookPt).multiplyScalar(1 / NEAR_ZOOM));
+    const near = { fov: full.fov, pos: nearPos, look: nearPos.clone().add(new THREE.Vector3(0, 0, -100)), offY: mid.offY };
+    const front = camDistance === 2 ? near : camDistance === 1 ? mid : full;
     if (name === 'zoomFront') {
       // 正面ズーム：正面と同じ向き・角度のまま、フック付近へ寄る（見える幅は斜めズームと同じ）
       const dir = front.look.clone().sub(front.pos).normalize();
@@ -645,11 +648,14 @@ export function createScene(THREE, canvas) {
     const aspect = w / h;
     let best = null;
     for (let ratio = FULL_VIEW.widthRatio; ratio >= 0.6 && !best; ratio -= 0.005) {
-      for (let topAt = FULL_VIEW.topAt; topAt >= CONSOLE_FIT.minTopAt - 1e-9; topAt -= 0.005) {
+      // 筐体を CONSOLE_FIT.minRatio まで縮めても下部外装が画面に入らないときは、上の飾りを画面の上の外へ逃がしてよい（HUD の後ろなので）
+      const lowest = ratio <= CONSOLE_FIT.minRatio + 1e-9 ? CONSOLE_FIT.minTopAtLast : CONSOLE_FIT.minTopAt;
+      for (let topAt = FULL_VIEW.topAt; topAt >= lowest - 1e-9; topAt -= 0.005) {
         const L = poseFor(ratio, topAt, aspect);
         const okBottom = L.consoleBottom * h <= h - (h < 700 ? CONSOLE_FIT.marginShort : CONSOLE_FIT.margin);
         const okHeight = (L.planeBottom - L.planeTop) * h >= controlsReserve;   // ボタンは装飾の内側の平面に収める
-        if (okBottom && okHeight) { best = L; break; }
+        // 筐体は画面幅の CONSOLE_FIT.minRatio より小さくしない（ボタンが入りきらないときは、main.js がボタンを縮小して収める）
+        if (okBottom && (okHeight || ratio <= CONSOLE_FIT.minRatio + 1e-9)) { best = L; break; }
       }
     }
     best = best || poseFor(0.6, CONSOLE_FIT.minTopAt, aspect);
@@ -677,7 +683,7 @@ export function createScene(THREE, canvas) {
   const TEMP_CONSOLE = { halfW: 20, top: -2, bottom: -25, front: 16, depth: 2 };
   // 下部外装（Codex 製）の装飾の内側にある平らな面。案内帯とボタンはここに収める（左右の柱 2.2、上の金縁 0.6、下の王冠・月桂樹 2.4 cm の内側）
   const CONTROL_PLANE = { halfW: 17.8, top: -2.6, bottom: -22.6 };
-  const CONSOLE_FIT = { margin: 14, marginShort: 10, minTopAt: 0.03 };   // 外装の底と画面の下の余白（px）、上の飾りを上げてよい限度
+  const CONSOLE_FIT = { margin: 14, marginShort: 10, minTopAt: 0.03, minRatio: 0.85, minTopAtLast: -0.03 };   // 外装の底と画面の下の余白（px）、上の飾りを上げてよい限度
   function tempConsole() {
     const c = TEMP_CONSOLE;
     const color = theme === 'cool' ? 0x26324a : theme === 'cute' ? 0x7a3f9a : 0x8a1424;   // 背景と見分けがつく色

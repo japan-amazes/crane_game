@@ -10,10 +10,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="フック王">
-<!-- ホーム画面に追加して開いたとき、ブラウザのバーを出さない（アプリに近い見え方） -->
+<!-- ホーム画面に追加して開いたとき、ブラウザのバーを出さない（アプリに近い見え方）。ステータスバーは黒い帯（画面の下まで埋まるように） -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="icon" href="data:,">
 <!-- 画面の文字と景品パネルの商品名のフォント（M PLUS Rounded 1c）。vendor/ に同梱（電波がなくても使える）。読めないときは普通のフォントで表示 -->
 <link rel="stylesheet" href="./vendor/fonts/m-plus-rounded-1c/500.css">
@@ -449,7 +449,7 @@
     box-shadow: inset 0 2px 0 #ffffff55, 0 3px 0 #06275f, 0 0 12px #2fb8ff99; }
   body.theme-cool .views button.active { background: linear-gradient(#1f3f6e, #0d1a33); border-color: #5fd0ff;
     box-shadow: inset 0 1px 0 #ffffff33, 0 0 12px #2fb8ffaa; }
-  body.theme-cool #ticker { background: linear-gradient(90deg, #0d2a5acc, #1f5fb0cc, #0d2a5acc); border-top-color: #5fd0ff; }
+  body.theme-cool #ticker { background: linear-gradient(90deg, #0d2a5acc, #1f5fb0cc, #0d2a5acc); border-color: #5fd0ff; }
   body.theme-cool #ticker span { color: #e6f6ff; text-shadow: 0 0 6px #2fb8ff; }
   body.theme-cool .hold { color: #8e99ab; border-color: #4a5466; background: linear-gradient(#2a313d, #12161e); box-shadow: inset 0 2px 0 #ffffff22, 0 5px 0 #000; }
   body.theme-cool .hold:not(:disabled) { color: #fff; border-color: #9fe3ff;
@@ -511,7 +511,7 @@
     box-shadow: inset 0 2px 0 #ffffff55, 0 3px 0 #1a0204, 0 0 10px #e0ad3c66; }
   body.theme-royal .views button.active { color: #3a1a04; text-shadow: none; border-color: #fff2b8;
     background: linear-gradient(#fff2b8, #e0ad3c 55%, #b8862e); box-shadow: inset 0 1px 0 #ffffff88, 0 3px 0 #5a3a10, 0 0 10px #e0ad3c88; }
-  body.theme-royal #ticker { background: linear-gradient(90deg, #2a0508cc, #5a0c16cc, #2a0508cc); border-top-color: #b8862e; }
+  body.theme-royal #ticker { background: linear-gradient(90deg, #2a0508cc, #5a0c16cc, #2a0508cc); border-color: #b8862e; }
   body.theme-royal #ticker span { color: #fff; text-shadow: 0 1px 2px #000; }
   body.theme-royal .hold { color: #8a5a4a; border-color: #6a3a1a; background: linear-gradient(#3a080e, #22040a); box-shadow: inset 0 2px 0 #ffffff11, 0 5px 0 #12020a; }
   body.theme-royal .hold:not(:disabled) { color: #f6dc8e; border: 3px solid #e0ad3c;

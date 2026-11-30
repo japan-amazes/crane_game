@@ -203,7 +203,7 @@ export function createScene(THREE, canvas) {
       mat = platedBoardMaterials();
     } else if (p.finish === 'gloss') {
       // つやのあるプラスチック（板）：表面に薄いコーティングの光沢（royal は白い板）
-      mat = new THREE.MeshPhysicalMaterial({ color: theme === 'royal' ? 0xf4f1ec : p.color, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12,
+      mat = new THREE.MeshPhysicalMaterial({ color: boardColor(p.color), roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12,
         envMap: chromeEnv(), envMapIntensity: 0.5 });
     } else if (p.finish === 'chrome') {
       // メッキ調（リング・チェーン・つなぎのリング）：強い光沢＋筐体照明の写り込み
@@ -230,6 +230,7 @@ export function createScene(THREE, canvas) {
     }
     const mesh = new THREE.Mesh(geo, mat);
     if (p.floor) mesh.userData.floor = true;
+    if (p.finish === 'gloss') mesh.userData.boardColor = p.color;   // テーマを切り替えたときに色を変える
     if (p.hideInView) mesh.userData.armPole = true;   // アームの上に突き出た棒：デフォルトのときだけ隠す（updateGantry）
     if (p.type === 'rod') {
       // 2点を結ぶ棒（from → to）
@@ -339,6 +340,8 @@ export function createScene(THREE, canvas) {
     }
     return [plated.edge, plated.edge, plated.top, plated.bottom, plated.edge, plated.edge];   // +x, −x, +y, −y, +z（正面）, −z
   }
+  // 板の色：royal は白い板、それ以外は板の材質の色
+  function boardColor(c) { return theme === 'royal' ? 0xf4f1ec : c; }
   function roundedBox(w, h, d, r) {
     const m = 3, n = 2 + 2 * m;   // 丸める帯に3分割ずつ
     const geo = new THREE.BoxGeometry(w, h, d, n, n, n);
@@ -818,6 +821,7 @@ export function createScene(THREE, canvas) {
       for (const tr of tracked) tr.group.traverse(o => {
         if (o.userData.floor) { o.material.dispose(); o.material = cabinetMod.floorMaterial(THREE, theme, chromeEnv()); }
         if (o.userData.floor) o.material.clippingPlanes = CABINET_CLIP;
+        if (o.userData.boardColor !== undefined && o.material.color) o.material.color.set(boardColor(o.userData.boardColor));   // 板の色
       });
       remountStudy();
     }

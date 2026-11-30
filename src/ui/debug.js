@@ -316,6 +316,9 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
     // 特訓の設定は、特訓モードのときだけ使う（通常モードではステージの設定のまま）
     if (isTraining()) for (const [path, v] of Object.entries(overrides)) setPath(p, path, v);
     // チェーンの長さを直接変えたら、ステージの「割合」より優先。そうでなければ、下降制限・リングを変えたときに割合から計算し直す
+    // ステージでチェーンの長さが決まっている（fixedLength）ときは、特訓でチェーン・下降制限・リングを変えていなければそのまま使う
+    const keepChain = p.chain.fixedLength && !(isTraining() && ['chain.lengthRatio', 'arm.dropLimit', 'ring.diameter'].some(k => k in overrides));
+    delete p.chain.fixedLength;
     if (p.chain.lengthRatio == null) p.chain.lengthRatio = 1;   // 割合がないとき（念のため）は最長
     // 先端の玉：ありなら標準の大きさ（フックの棒の太さの1.6倍の直径）
     p.hook.tipBallRadius = p.hook.tipBall === '1' ? p.hook.thickness * 0.8 : 0;
@@ -328,7 +331,7 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
     const hx = Math.max(0, p.board.width / 2 - 1.5), hz = Math.max(0, p.board.depth / 2 - 1.5);
     p.hook.offsetX = Math.max(-hx, Math.min(hx, p.hook.offsetX || 0));
     p.hook.offsetZ = Math.max(-hz, Math.min(hz, p.hook.offsetZ || 0));
-    applyChainRatio(p);
+    if (!keepChain) applyChainRatio(p);
     // 待機中のリングが画面に見える高さに収まるように、アームの高さを合わせる
     //   上：リングの上のふちが天井（枠の天幕）に隠れない高さ（板から RING_TOP_MAX cm）まで
     //   下：リングの下のふちが、フックのてっぺんより1cm上

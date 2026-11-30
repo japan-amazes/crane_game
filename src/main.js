@@ -197,6 +197,24 @@ export function stagePreset(base, spec, i) {
   //   ★が boardSquareMaxStar より高いステージは、元の長方形（横長）のまま
   const sqMax = spec.boardSquareMaxStar ?? 3;
   if (stageStars(spec, i) <= sqMax) p.board.depth = p.board.width = Math.max(p.board.width, p.board.depth);
+  // チェーンの長さと下降制限
+  //   spec.hangLength があれば：アームからリングの下のふちまで（チェーン＋つなぎのリング＋リング）を全ステージ同じ長さにする
+  //     （リングが大きいほどチェーンが短い）。下降制限は★ごとの「リングの傾き」（spec.dropTiltByStar）から決める
+  //       0°：まっすぐ吊り下がったリングの下のふちが、板の上面にちょうど着く高さ
+  //       θ：リングの下のふちが板に着いたまま、そこを軸に θ 傾く高さ
+  //     板が標準より厚いときは、その分だけ浅くする。chain.lengthRatio の段階は使わない（ステージの数とほかの設定を変えないために残してある）
+  //   なければ今まで通り：下降制限は固定、チェーンの長さを範囲の割合で決める
+  if (spec.hangLength && spec.dropTiltByStar) {
+    const kSpan = p.connector.diameter - p.connector.thickness;   // つなぎのリングの長さ
+    const D = p.ring.diameter, th = p.ring.thickness;
+    p.chain.length = Math.round((spec.hangLength - kSpan - D + th / 2) * 100) / 100;
+    delete p.chain.lengthRatio;
+    p.chain.fixedLength = true;   // 特訓の画面（debug.js）でチェーンの長さを割合から計算し直さない
+    const tilt = (spec.dropTiltByStar[stageStars(spec, i) - 1] ?? 0) * Math.PI / 180;
+    const thick = (p.board.height ?? REF_BOARD_TOP) - REF_BOARD_TOP;
+    p.arm.dropLimit = Math.round((spec.hangLength + thick - (D - th) * (1 - Math.cos(tilt))) * 100) / 100;
+    return p;
+  }
   return applyChainRatio(p);   // チェーンの長さは、リングの直径と下降制限から決まる範囲の割合で
 }
 // 種（seed）から決まる乱数（mulberry32）
@@ -275,6 +293,14 @@ async function boot() {
   const ROUND_HOOK_SCALE = [1, 0.8];
   function stageBase() {
     const p = stagePreset(basePreset, stages, progress.stage);
+    // 板のすべりにくさ：ラウンドごとの範囲（stages.boardFrictionByRound）の中から、ステージごとにランダム（同じステージはいつも同じ）
+    //   ほかの設定とは別の乱数で決める（今の各ステージの中身とステージの数を変えないため）
+    const fr = stages.boardFrictionByRound;
+    if (fr && fr.length) {
+      const [lo, hi] = fr[Math.min(progress.round, fr.length - 1)];
+      const r = seededRandom((stages.seed || 1) * 7919 + progress.stage * 31 + 17)();
+      p.board.friction = Math.round((lo + (hi - lo) * r) * 1000) / 1000;
+    }
     const k = ROUND_HOOK_SCALE[Math.min(progress.round, ROUND_HOOK_SCALE.length - 1)];
     if (k !== 1) {
       p.hook.height *= k;
@@ -685,6 +711,7 @@ async function boot() {
   window.__poseInfo = (d, n) => view.poseInfo(d, n);   // 試験：カメラの値を調べる用
 
   let round = null;
+  window.__round = () => round;   // 試験：確認用
   let acc = 0;
   let last = performance.now();
 

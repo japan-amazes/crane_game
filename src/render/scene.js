@@ -108,7 +108,8 @@ export function createScene(THREE, canvas) {
     for (const [blur, w] of [[14, 6], [4, 3]]) {   // 外側のぼかし → 内側の芯
       g.shadowBlur = blur; g.lineWidth = w;
       g.beginPath();
-      g.moveTo(m, 14); g.lineTo(m, m - 12); g.moveTo(m, m + 12); g.lineTo(m, size - 14);
+      // 横の棒（リングの面の向き）は長く、縦の棒（穴の向き）は短く（向きが分かるように）
+      g.moveTo(m, 40); g.lineTo(m, m - 12); g.moveTo(m, m + 12); g.lineTo(m, size - 40);
       g.moveTo(14, m); g.lineTo(m - 12, m); g.moveTo(m + 12, m); g.lineTo(size - 14, m);
       g.stroke();
       g.beginPath(); g.arc(m, m, w * 0.9, 0, Math.PI * 2); g.fill();
@@ -572,11 +573,11 @@ export function createScene(THREE, canvas) {
 
   // 真下ガイドの形（デフォルト・キュート）：リングの向きに合わせた細長い楕円
   //   リングを真上から見た形と同じ向き（リングの面の横の向きが長い方）。リングが寝ると丸に近づく
-  //   クールは今まで通り（赤い十字）
+  //   クール：赤い十字。リングの面の向きの棒を長くして、向きだけ合わせる
   const GUIDE_ELLIPSE = { long: 1.25, thin: 0.28 };   // 長い方（今の丸の何倍）／縦に立ったリングのときの細さ（長い方に対する割合）
   const ringNormal = new THREE.Vector3();
   function shapeGuide(ringGroup) {
-    if (theme === 'cool' || !ringGroup) { guide.rotation.set(-Math.PI / 2, 0, 0); guide.scale.set(1, 1, 1); return; }
+    if (!ringGroup) { guide.rotation.set(-Math.PI / 2, 0, 0); guide.scale.set(1, 1, 1); return; }
     ringNormal.set(0, 0, 1).applyQuaternion(ringGroup.quaternion);   // リングの面の向き（穴の向き）
     const h = Math.hypot(ringNormal.x, ringNormal.z);
     const flat = Math.min(1, Math.abs(ringNormal.y));               // 1＝寝ている、0＝縦に立っている
@@ -584,6 +585,7 @@ export function createScene(THREE, canvas) {
     // 長い方の向き＝リングの面の中の、水平な向き（穴の向きに直角）
     const dx = h > 1e-4 ? -ringNormal.z / h : 1, dz = h > 1e-4 ? ringNormal.x / h : 0;
     guide.rotation.set(-Math.PI / 2, 0, Math.atan2(-dz, dx));
+    if (theme === 'cool') { guide.scale.set(1.4, 1, 1); return; }   // 長い棒をさらに伸ばす（奥行きの向きのときは画面で縮んで見えるため）   // クール：十字は形を変えずに向きだけ合わせる（長い棒がリングの面の向き）
     guide.scale.set(GUIDE_ELLIPSE.long, GUIDE_ELLIPSE.long * ratio, 1);
   }
   // 目印を置く高さ：アームの真下が板の上なら板の上面、外なら台の床面

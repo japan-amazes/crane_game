@@ -34,7 +34,7 @@
         "linearDamping": 0,
         "rubDamping": 30,
         "maxBendDeg": 70,
-        "twistStiffness": 400,
+        "twistStiffness": 150,
         "twistDamping": 0
       },
       "ring": {
@@ -44,7 +44,7 @@
         "yawDeg": 70,
         "friction": 0.15,
         "linearDamping": 0.1,
-        "angularDamping": 0.4,
+        "angularDamping": 0.2,
         "initialTwistDeg": 0
       },
       "connector": {

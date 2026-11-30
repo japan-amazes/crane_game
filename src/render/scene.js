@@ -201,8 +201,8 @@ export function createScene(THREE, canvas) {
     } else if (p.finish === 'gloss' && theme === 'royal' && USE_PLATED_BOARD) {
       mat = platedBoardMaterials();
     } else if (p.finish === 'gloss') {
-      // つやのあるプラスチック（板）：表面に薄いコーティングの光沢
-      mat = new THREE.MeshPhysicalMaterial({ color: p.color, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12,
+      // つやのあるプラスチック（板）：表面に薄いコーティングの光沢（royal は白い板）
+      mat = new THREE.MeshPhysicalMaterial({ color: theme === 'royal' ? 0xf4f1ec : p.color, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12,
         envMap: chromeEnv(), envMapIntensity: 0.5 });
     } else if (p.finish === 'chrome') {
       // メッキ調（リング・チェーン・つなぎのリング）：強い光沢＋筐体照明の写り込み
@@ -300,7 +300,7 @@ export function createScene(THREE, canvas) {
   }
   // ---- 試験：royal のフックの板をメッキ調に（見た目だけ）----
   //   完成予想図の板の上面と手前の縁から作った絵を貼る（光の帯は絵に描いてあるので、明るさは画像のまま出す）
-  const USE_PLATED_BOARD = true;
+  const USE_PLATED_BOARD = false;   // やめた（メッキにするとリングの映り込みが必要になるため）。royal は白い板にする
   const plated = {};
   function platedBoardMaterials() {
     if (!plated.top) {

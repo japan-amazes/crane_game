@@ -486,6 +486,7 @@
   body.theme-royal .res-title.lose { color: #f0d9a8; }
   body.theme-royal .res-new, body.theme-royal .stars { color: #f3c64a; }
   body.theme-royal #controls { background: radial-gradient(ellipse at 50% 0%, #4a0a12, #22040a 80%); border-top: none; box-shadow: none; }
+  body.theme-royal #controls { padding-bottom: calc(42px + env(safe-area-inset-bottom)); }   /* 下の王冠とボタンが重ならないように */
   body.theme-royal #controls::before { content: none; }
   body.theme-royal #controls::after { height: 48px; opacity: 1; bottom: calc(env(safe-area-inset-bottom) - 11px);
     background:

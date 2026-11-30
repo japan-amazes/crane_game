@@ -259,9 +259,12 @@ export function createScene(THREE, canvas) {
   const GANTRY = {
     railX: 17.6, railZ: [-13, 13], railY: [47.2, 47.8], railW: 0.9,   // 奥行き方向のレール（天井 y 47.95 の下）
     beamY: [46.95, 47.55], beamD: 1.0,                                  // 左右方向の梁
-    carY: [46.3, 46.95], carW: 2.0,                                     // 台車
-    capH: 0.5, capR: 0.7, shaftR: 0.22                                  // 鎖を吊る金具・軸
+    carY: [46.75, 46.95], carW: 2.4,                                    // 台車（梁の下に付いた薄い板。ここからワイヤーが下りる）
+    body: { w: 4.6, d: 3.4, above: 0.45, below: 2.6, neck: 0.3 },      // 本体（アームを外した UFO の頭）。チェーンの付け根からの上下の大きさ
+    rodR: 0.09                                                          // 吊り棒の太さ
   };
+  // 実機の作り：天井のレールと台車から、吊り棒で本体を吊って上げ下げする。本来は本体から左右にアームが出ているが、
+  //   アームを外して、本体の下にチェーンとリングを付けている（見た目だけ。物理・当たり判定には関係しない）
   let gantry = null;
   function buildGantry() {
     const g = GANTRY, grp = new THREE.Group();
@@ -279,14 +282,34 @@ export function createScene(THREE, canvas) {
     for (const sx of [-1, 1]) { const e = box(1.4, bh + 0.25, g.beamD + 0.3, dark); e.position.set(sx * g.railX, bm.position.y + 0.1, 0); beam.add(e); }   // レールに乗る端の金具
     grp.add(beam);
     const car = box(g.carW, g.carY[1] - g.carY[0], g.carW, alu); car.position.y = (g.carY[0] + g.carY[1]) / 2; grp.add(car);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(g.shaftR, g.shaftR, 1, 16), alu); grp.add(shaft);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(g.capR * 0.8, g.capR, g.capH, 24), alu); grp.add(cap);
-    grp.userData = { beam, car, shaft, cap };
+    // 本体：角の丸い白い箱（アームを外した UFO の頭）。前に暗い窓、左右に光る線、上に首と吊り棒。下の真ん中にチェーンが付く
+    //   チェーンの付け根（アームの位置）は本体の中。本体は付け根より B.below 下から B.above 上まで
+    const body = new THREE.Group();
+    const B = g.body;
+    const white = new THREE.MeshPhysicalMaterial({ color: 0xf2f3f5, roughness: 0.32, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2, envMap: chromeEnv(), envMapIntensity: 0.5 });
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0x2a2d33, roughness: 0.15, metalness: 0.2, clearcoat: 1, envMap: chromeEnv(), envMapIntensity: 0.8 });
+    const accent = new THREE.MeshBasicMaterial({ color: 0x7fd8ff, toneMapped: false });
+    const H = B.above + B.below;
+    const shell = new THREE.Mesh(roundedBox(B.w, H, B.d, 0.9), white); shell.position.y = (B.above - B.below) / 2; body.add(shell);
+    const band = new THREE.Mesh(roundedBox(B.w + 0.08, H * 0.42, B.d + 0.08, 0.5), white); band.position.y = shell.position.y; body.add(band);   // 胴の帯（少し太い）
+    const win = new THREE.Mesh(roundedBox(B.w * 0.68, H * 0.5, 0.12, 0.25), glass); win.position.set(0, shell.position.y + H * 0.04, B.d / 2 + 0.02); body.add(win);   // 前の窓
+    for (const sx of [-1, 1]) for (let k = -1; k <= 1; k++) {   // 窓の左右の光る線
+      const ln = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.05), accent);
+      ln.position.set(sx * B.w * 0.42, shell.position.y + k * 0.17, B.d / 2 + 0.05); body.add(ln);
+    }
+    const led = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 20), accent);
+    led.rotation.x = Math.PI / 2; led.scale.x = 1.8; led.position.set(0, shell.position.y - H * 0.3, B.d / 2 + 0.03); body.add(led);   // 窓の下のランプ
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, B.neck, 24), white); neck.position.y = B.above + B.neck / 2; body.add(neck);
+    grp.add(body);
+    body.userData.accent = accent;
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(g.rodR, g.rodR, 1, 10), dark); grp.add(rod);   // 吊り棒（台車から本体の首まで）
+    const wires = [rod];
+    grp.userData = { beam, car, body, wires };
     return grp;
   }
   function updateGantry(armGroup) {
-    const on = USE_GANTRY && theme === 'royal' && round && armGroup;
-    // 今までの吊り元（灰色の箱）と上に伸びる棒：デフォルトではレール・台車・軸に置き換えるので隠す。キュート・クールでは表示する
+    const on = USE_GANTRY && round && armGroup;
+    // 今までの吊り元（灰色の箱）と上に伸びる棒は、レール・台車・本体に置き換えるので隠す
     if (armGroup) for (const c of armGroup.children) c.visible = !on;
     if (on && !gantry) { gantry = buildGantry(); scene.add(gantry); }
     if (!gantry) return;
@@ -295,10 +318,12 @@ export function createScene(THREE, canvas) {
     const a = armGroup.position, g = GANTRY, u = gantry.userData;
     u.beam.position.z = a.z;
     u.car.position.x = a.x; u.car.position.z = a.z;
-    u.cap.position.set(a.x, a.y + g.capH / 2, a.z);
-    const len = g.carY[0] - (a.y + g.capH);
-    u.shaft.visible = len > 0.01;
-    if (len > 0.01) { u.shaft.scale.y = len; u.shaft.position.set(a.x, a.y + g.capH + len / 2, a.z); }
+    u.body.position.set(a.x, a.y, a.z);   // 本体の下の面＝チェーンの付け根（アームの位置）
+    const top = a.y + g.body.above + g.body.neck, len = g.carY[0] - top;
+    const rod = u.wires[0];
+    rod.visible = len > 0.02;
+    if (len > 0.02) { rod.scale.y = len; rod.position.set(a.x, top + len / 2, a.z); }
+    u.body.userData.accent.color.set(theme === 'royal' ? 0xf3c64a : theme === 'cute' ? 0xff8fc8 : 0x7fd8ff);   // 光る線の色はテーマに合わせる
   }
   // ---- 試験：royal のフックの板をメッキ調に（見た目だけ）----
   //   完成予想図の板の上面と手前の縁から作った絵を貼る（光の帯は絵に描いてあるので、明るさは画像のまま出す）

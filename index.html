@@ -526,18 +526,38 @@
   body.full-layout #view { width: 100%; height: 100%; aspect-ratio: auto; max-width: none; }
   body.full-layout #controls { position: fixed; flex: none; background: none !important; border: none !important; box-shadow: none !important;
     padding: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-start; }
-  body.full-layout #ticker span { line-height: 22px; font-size: 13px; }
+  body.full-layout #ticker span { line-height: 20px; font-size: 13px; }
+  /* 下部外装の装飾の内側に収める大きさ。いちばん下の段は平面の下の端に合わせる */
+  body.full-layout .views { margin-bottom: 6px; }
+  body.full-layout .views button { height: 32px; padding-top: 0; padding-bottom: 0; }
+  body.full-layout .hold { height: 56px; }
+  body.full-layout .row3 { margin-top: auto; }
+  body.full-layout .row3 button { height: 34px; padding-top: 0; padding-bottom: 0; }
   body.full-layout #ticker { border-radius: 6px; }
   /* 縦が短い画面：ボタンを少し小さく、間を少し詰める（押しやすさは保てる大きさ） */
   @media (max-height: 700px) {
-    body.full-layout .views { margin-bottom: 5px; }
-    body.full-layout .views button { padding: 4px 6px; font-size: 13px; }
-    body.full-layout .hold { height: 46px; font-size: 26px; }
-    body.full-layout .row3 { margin-top: 14px; }
-    body.full-layout .row3 button { padding-top: 6px; padding-bottom: 6px; }
+    body.full-layout .views { margin-bottom: 4px; }
+    body.full-layout .views button { height: 28px; padding: 0 6px; font-size: 13px; }
+    body.full-layout .hold { height: 42px; font-size: 24px; }
+    body.full-layout .row3 { margin-top: auto; }
+    body.full-layout .row3 button { height: 30px; padding-top: 0; padding-bottom: 0; }
     body.full-layout #ticker span { line-height: 18px; font-size: 12px; }
+    /* 縦が短い画面：上の飾り（王冠・月桂樹）が画面の上のほうに来るので、HUD を小さくして王冠の左右に寄せる */
+    body.full-layout #stageLabel { font-size: 13px; padding: 3px 26px 3px 11px; }
+    body.full-layout #stageLabel::after { font-size: 15px; right: 7px; }
+    body.full-layout #topBtns { flex-direction: column; align-items: flex-end; gap: 4px; }
+    body.full-layout #topBtns button { font-size: 12px; padding: 4px 10px; }
+    body.full-layout #hud { top: calc(69px + var(--sat)); gap: 3px; }
+    body.full-layout #hud span { padding: 1px 8px; font-size: 11px; }
+    body.full-layout #hud b { font-size: 12px; }
   }
   body.full-layout #controls::before, body.full-layout #controls::after { content: none !important; }
+  /* 試験：GPT の 2D 外装 */
+  #royal2d { display: none; }
+  body.full-layout.ext2d #royal2d { display: block; position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  #royal2d img { position: absolute; display: none; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+  body.ext2d #royal2d img[data-part="console"] { display: block; }
+  body.ext2d.ext2d-full #royal2d img { display: block; }
   body.full-layout #ticker { position: fixed; bottom: auto; }
 </style>
 </head>
@@ -550,6 +570,14 @@
 <div id="app">
   <div id="stage">
     <canvas id="view"></canvas>
+    <!-- 試験：GPT の 2D 外装（royal）。3D の絵の上、HUD・操作ボタンの下 -->
+    <div id="royal2d">
+      <img data-part="pillarL" src="./assets/cabinet2d/royal_pillar_left.png" alt="">
+      <img data-part="pillarR" src="./assets/cabinet2d/royal_pillar_right.png" alt="">
+      <img data-part="upper" src="./assets/cabinet2d/royal_upper.png" alt="">
+      <img data-part="band" src="./assets/cabinet2d/royal_front_band.png" alt="">
+      <img data-part="console" src="./assets/cabinet2d/royal_console.png" alt="">
+    </div>
     <div id="status"></div>
     <div id="stageLabel"></div>
     <div id="topBtns"><button id="btnDebug">🎯 特訓</button><button id="btnSettings">⚙ 設定</button></div>

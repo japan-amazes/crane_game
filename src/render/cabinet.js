@@ -59,9 +59,38 @@ function attachGlb(THREE, g, theme, envMap, goldFinish) {
     undefined, e => console.warn('GLB の読み込みに失敗', e));
 }
 
+// ---- 試験：Codex が作ったデフォルトの下部外装（GLB）----
+//   読み込めたら仮の外装（箱）と差し替える。読み込むまでは仮の外装のまま
+//   GLB は筐体と同じ原点・同じ単位なので、位置・回転・大きさは変えずにそのまま入れる
+const CONSOLE_ENV_INTENSITY = 1.35;
+let consoleCache = null;
+export function attachConsole(THREE, g, theme, envMap, tempMesh) {
+  if (!USE_GLB_CABINET || theme !== 'royal') return;
+  const add = gltf => {
+    if (!g.parent) return;   // 読み込み中にテーマが変わって、この筐体はもう使っていない
+    const root = gltf.scene.clone(true);
+    root.userData.tempConsole = true;   // 上の筐体の GLB を入れたときも隠さない
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      o.material = o.material.clone();
+      o.material.envMap = envMap || null;
+      o.material.envMapIntensity = CONSOLE_ENV_INTENSITY;
+      o.material.needsUpdate = true;
+    });
+    if (tempMesh && tempMesh.parent === g) {
+      g.remove(tempMesh);
+      tempMesh.geometry.dispose(); tempMesh.material.dispose();
+    }
+    g.add(root);
+  };
+  if (consoleCache) { add(consoleCache); return; }
+  new GLTFLoader().load('./assets/cabinet3d/royal-console.glb', gltf => { consoleCache = gltf; add(gltf); },
+    undefined, e => console.warn('下部外装の GLB の読み込みに失敗', e));
+}
+
 export function buildCabinet(THREE, opts) {
   const g = buildCabinetBase(THREE, opts);
-  attachGlb(THREE, g, opts.theme, opts.envMap, opts.goldFinish);
+  if (!opts.noGlb) attachGlb(THREE, g, opts.theme, opts.envMap, opts.goldFinish);   // 仕上げ版を使うときは前の上部 GLB は付けない
   return g;
 }
 function buildCabinetBase(THREE, { field, theme }) {

@@ -6,6 +6,9 @@
 
 import { createRoyalGoldFinish } from './royalGold.js';
 import * as cabinetMod from './cabinet.js';
+// 試験：Codex の royal 仕上げ版（上部外装・内装・下部外装）。ファイルは Codex のものをそのまま使う
+import { mountRoyalStudy } from './royalStudy/mountRoyalStudy.js';
+const USE_ROYAL_FINISH = true;   // false にすると、前の Codex 製の上部 GLB と下部外装に戻る
 
 export function createScene(THREE, canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -195,6 +198,8 @@ export function createScene(THREE, canvas) {
     } else if (p.finish === 'brass') {
       // 真ちゅう（フック）：金色の金属のつや＋筐体照明の写り込み
       mat = new THREE.MeshStandardMaterial({ color: 0xe0b24a, metalness: 1, roughness: 0.22, envMap: chromeEnv(), envMapIntensity: 1.4 });
+    } else if (p.finish === 'gloss' && theme === 'royal' && USE_PLATED_BOARD) {
+      mat = platedBoardMaterials();
     } else if (p.finish === 'gloss') {
       // つやのあるプラスチック（板）：表面に薄いコーティングの光沢
       mat = new THREE.MeshPhysicalMaterial({ color: p.color, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12,
@@ -245,6 +250,68 @@ export function createScene(THREE, canvas) {
 
   // 角を丸めた箱（見た目だけ。当たり判定はふつうの箱のまま）
   //   細かく分けた箱の頂点を、角から r の帯に寄せてから丸める。面ごとの材質（景品の箱の絵）はそのまま使える
+  // ---- 試験：royal の天井の下のレールとアームの台車（見た目だけ。物理・当たり判定には関係しない）----
+  //   奥行き方向のレール2本（左右の壁ぎわに固定）、左右方向の梁1本（アームと一緒に前後に動く）、
+  //   梁に吊るされた台車（アームと一緒に左右・前後に動く）、台車から下りる軸（アームが下がった分だけ伸びる）、
+  //   鎖を吊る金具（今の灰色の箱の代わり）。材質はアルミの削り出し風の銀
+  const USE_GANTRY = true;
+  const GANTRY = {
+    railX: 17.6, railZ: [-13, 13], railY: [47.2, 47.8], railW: 0.9,   // 奥行き方向のレール（天井 y 47.95 の下）
+    beamY: [46.95, 47.55], beamD: 1.0,                                  // 左右方向の梁
+    carY: [46.3, 46.95], carW: 2.0,                                     // 台車
+    capH: 0.5, capR: 0.7, shaftR: 0.22                                  // 鎖を吊る金具・軸
+  };
+  let gantry = null;
+  function buildGantry() {
+    const g = GANTRY, grp = new THREE.Group();
+    const alu = new THREE.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.85, roughness: 0.38, envMap: chromeEnv(), envMapIntensity: 0.9 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x6d7178, metalness: 0.8, roughness: 0.45, envMap: chromeEnv(), envMapIntensity: 0.6 });
+    const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    const rh = g.railY[1] - g.railY[0], rz = g.railZ[1] - g.railZ[0];
+    for (const sx of [-1, 1]) {
+      const r = box(g.railW, rh, rz, alu); r.position.set(sx * g.railX, (g.railY[0] + g.railY[1]) / 2, (g.railZ[0] + g.railZ[1]) / 2); grp.add(r);
+      const slot = box(0.25, 0.08, rz, dark); slot.position.set(sx * (g.railX - g.railW / 2 + 0.05), g.railY[0] + 0.04, r.position.z); grp.add(slot);   // レールの溝
+    }
+    const beam = new THREE.Group();
+    const bh = g.beamY[1] - g.beamY[0];
+    const bm = box(g.railX * 2, bh, g.beamD, alu); bm.position.y = (g.beamY[0] + g.beamY[1]) / 2; beam.add(bm);
+    for (const sx of [-1, 1]) { const e = box(1.4, bh + 0.25, g.beamD + 0.3, dark); e.position.set(sx * g.railX, bm.position.y + 0.1, 0); beam.add(e); }   // レールに乗る端の金具
+    grp.add(beam);
+    const car = box(g.carW, g.carY[1] - g.carY[0], g.carW, alu); car.position.y = (g.carY[0] + g.carY[1]) / 2; grp.add(car);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(g.shaftR, g.shaftR, 1, 16), alu); grp.add(shaft);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(g.capR * 0.8, g.capR, g.capH, 24), alu); grp.add(cap);
+    grp.userData = { beam, car, shaft, cap };
+    return grp;
+  }
+  function updateGantry(armGroup) {
+    const on = USE_GANTRY && theme === 'royal' && round && armGroup;
+    if (on && !gantry) { gantry = buildGantry(); scene.add(gantry); }
+    if (!gantry) return;
+    gantry.visible = !!on;
+    if (!on) return;
+    const a = armGroup.position, g = GANTRY, u = gantry.userData;
+    armGroup.children[0].visible = false;   // 今の灰色の箱は、鎖を吊る金具に置き換える
+    u.beam.position.z = a.z;
+    u.car.position.x = a.x; u.car.position.z = a.z;
+    u.cap.position.set(a.x, a.y + g.capH / 2, a.z);
+    const len = g.carY[0] - (a.y + g.capH);
+    u.shaft.visible = len > 0.01;
+    if (len > 0.01) { u.shaft.scale.y = len; u.shaft.position.set(a.x, a.y + g.capH + len / 2, a.z); }
+  }
+  // ---- 試験：royal のフックの板をメッキ調に（見た目だけ）----
+  //   完成予想図の板の上面と手前の縁から作った絵を貼る（光の帯は絵に描いてあるので、明るさは画像のまま出す）
+  const USE_PLATED_BOARD = true;
+  const plated = {};
+  function platedBoardMaterials() {
+    if (!plated.top) {
+      const load = f => { const t = new THREE.TextureLoader().load(`./assets/board/${f}`); t.userData.keep = true; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
+      plated.top = new THREE.MeshBasicMaterial({ map: load('board_top.png'), toneMapped: false });
+      plated.edge = new THREE.MeshBasicMaterial({ map: load('board_front.png'), toneMapped: false });
+      plated.bottom = new THREE.MeshBasicMaterial({ color: 0x3a2a28, toneMapped: false });
+      for (const m of Object.values(plated)) m.userData.keep = true;
+    }
+    return [plated.edge, plated.edge, plated.top, plated.bottom, plated.edge, plated.edge];   // +x, −x, +y, −y, +z（正面）, −z
+  }
   function roundedBox(w, h, d, r) {
     const m = 3, n = 2 + 2 * m;   // 丸める帯に3分割ずつ
     const geo = new THREE.BoxGeometry(w, h, d, n, n, n);
@@ -338,6 +405,7 @@ export function createScene(THREE, canvas) {
   }
 
   function clear() {
+    unmountStudy();   // 床を作り直すので、仕上げ版（床の反射を含む）も外してから
     for (const t of tracked) {
       scene.remove(t.group);
       t.group.traverse(o => {
@@ -367,6 +435,7 @@ export function createScene(THREE, canvas) {
     }
     fitFrame();   // 手前の枠も置き直す
     setView(viewName);
+    remountStudy();
   }
 
   const FRONT_ARM_HEIGHT = 45;
@@ -517,6 +586,7 @@ export function createScene(THREE, canvas) {
       t.group.quaternion.slerpQuaternions(t.prevQ, tmpQ, alpha);
       if (round && t.body === round.arm.body) armGroup = t.group;
     }
+    updateGantry(armGroup);
     if (round) {
       guide.visible = showGuide;
       const a = armGroup ? armGroup.position : round.arm.pos;
@@ -525,6 +595,9 @@ export function createScene(THREE, canvas) {
     // 試験：上のプレイ領域は今のカメラで、下部外装（操作パネル）は「全体」のカメラで描く
     //   全体の構図で止まっているときは、同じ絵なので1回で描く
     const same = viewName === 'front' && camDistance === 0 && !tween;
+    if (study) study.update(camera);   // 仕上げ版の床の反射（カメラが変わったときだけ描き直される）
+    apply2D(same);
+    fitGptBackground();
     if (same) { renderer.render(scene, camera); return; }
     const L = updateFixedCam();
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -560,7 +633,9 @@ export function createScene(THREE, canvas) {
       pose: { fov: vfov, pos: new THREE.Vector3(0, FV.y, FV.z), look: new THREE.Vector3(0, FV.y, -100), offY },
       hHalf, ratio, topAt,
       consoleTop: frac(TEMP_CONSOLE.top, TEMP_CONSOLE.front) - offY,
-      consoleBottom: frac(TEMP_CONSOLE.bottom, TEMP_CONSOLE.front) - offY
+      consoleBottom: frac(TEMP_CONSOLE.bottom, TEMP_CONSOLE.front) - offY,
+      planeTop: frac(CONTROL_PLANE.top, TEMP_CONSOLE.front) - offY,
+      planeBottom: frac(CONTROL_PLANE.bottom, TEMP_CONSOLE.front) - offY
     };
   }
   function layoutFull() {
@@ -573,7 +648,7 @@ export function createScene(THREE, canvas) {
       for (let topAt = FULL_VIEW.topAt; topAt >= CONSOLE_FIT.minTopAt - 1e-9; topAt -= 0.005) {
         const L = poseFor(ratio, topAt, aspect);
         const okBottom = L.consoleBottom * h <= h - (h < 700 ? CONSOLE_FIT.marginShort : CONSOLE_FIT.margin);
-        const okHeight = (L.consoleBottom - L.consoleTop) * h >= controlsReserve;
+        const okHeight = (L.planeBottom - L.planeTop) * h >= controlsReserve;   // ボタンは装飾の内側の平面に収める
         if (okBottom && okHeight) { best = L; break; }
       }
     }
@@ -600,6 +675,8 @@ export function createScene(THREE, canvas) {
   }
   // 試験：仮の下部外装。筐体の台（y = −2）の下から、前面 z = TEMP_CONSOLE.front に立つ箱
   const TEMP_CONSOLE = { halfW: 20, top: -2, bottom: -25, front: 16, depth: 2 };
+  // 下部外装（Codex 製）の装飾の内側にある平らな面。案内帯とボタンはここに収める（左右の柱 2.2、上の金縁 0.6、下の王冠・月桂樹 2.4 cm の内側）
+  const CONTROL_PLANE = { halfW: 17.8, top: -2.6, bottom: -22.6 };
   const CONSOLE_FIT = { margin: 14, marginShort: 10, minTopAt: 0.03 };   // 外装の底と画面の下の余白（px）、上の飾りを上げてよい限度
   function tempConsole() {
     const c = TEMP_CONSOLE;
@@ -612,19 +689,22 @@ export function createScene(THREE, canvas) {
   }
   // 試験：操作ボタンを置く場所。「全体」の構図で仮外装の前面の四すみを画面に写した位置（ピクセル）
   function consoleRect() {
-    const c = TEMP_CONSOLE;
+    const c = TEMP_CONSOLE, q = CONTROL_PLANE;
     const L = updateFixedCam();
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    const toPx = v => { v.project(fixedCam); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h }; };
-    const tl = toPx(new THREE.Vector3(-c.halfW, c.top, c.front));
-    const tr = toPx(new THREE.Vector3(c.halfW, c.top, c.front));
-    const bl = toPx(new THREE.Vector3(-c.halfW, c.bottom, c.front));
-    return { left: tl.x, right: tr.x, top: tl.y, bottom: bl.y, width: tr.x - tl.x, screenH: h, widthRatio: L.ratio, topAt: L.topAt };
+    const toPx = (x, y) => { const v = new THREE.Vector3(x, y, c.front).project(fixedCam); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h }; };
+    // ボタンを置く平面（装飾の内側）
+    const tl = toPx(-q.halfW, q.top), tr = toPx(q.halfW, q.top), bl = toPx(-q.halfW, q.bottom);
+    // 外装の前面全体（確認用）
+    const otl = toPx(-c.halfW, c.top), otr = toPx(c.halfW, c.top), obl = toPx(-c.halfW, c.bottom);
+    return { left: tl.x, right: tr.x, top: tl.y, bottom: bl.y, width: tr.x - tl.x, screenH: h, widthRatio: L.ratio, topAt: L.topAt,
+      outer: { left: otl.x, right: otr.x, top: otl.y, bottom: obl.y } };
   }
   function setCabinet(field) {
     const key = theme;   // 筐体はテーマが変わったときだけ作り直す
     if (cabinet && key === cabinetKey) return;
     if (cabinet) {
+      unmountStudy();
       scene.remove(cabinet);
       cabinet.traverse(o => {
         if (o.geometry) o.geometry.dispose();
@@ -632,10 +712,14 @@ export function createScene(THREE, canvas) {
       });
     }
     cabinetKey = key;
-    cabinet = cabinetMod.buildCabinet(THREE, { field, theme, envMap: chromeEnv(), goldFinish: royalGold });
+    cabinet = cabinetMod.buildCabinet(THREE, { field, theme, envMap: chromeEnv(), goldFinish: royalGold, noGlb: USE_ROYAL_FINISH });
     // 試験：仮の下部外装（操作ボタンを囲む部分）。装飾なしの箱
-    cabinet.add(tempConsole());
+    const temp = tempConsole();
+    cabinet.add(temp);
     scene.add(cabinet);
+    // 試験：royal のときは Codex の下部外装（GLB）に差し替える。読み込むまでは仮の外装
+    //   仕上げ版を使うときは、下部外装も仕上げ版の中で読み込む（remountStudy）
+    if (!(USE_ROYAL_FINISH && theme === 'royal')) cabinetMod.attachConsole(THREE, cabinet, theme, chromeEnv(), temp);
     fitFrame();
   }
   // 手前の枠：正面カメラで見たとき、天幕が画面の上端、柱が左右の端、電球の帯が下端に来るように並べる
@@ -667,7 +751,115 @@ export function createScene(THREE, canvas) {
         if (o.userData.floor) { o.material.dispose(); o.material = cabinetMod.floorMaterial(THREE, theme, chromeEnv()); }
         if (o.userData.floor) o.material.clippingPlanes = CABINET_CLIP;
       });
+      remountStudy();
     }
+  }
+  // ---- 試験：GPT の 2D 外装（画像） ----
+  //   画像（上部・左右の柱・前帯）は「全体」で止まっているときだけ出し、そのときは 3D の上部外装を隠す
+  //   下部外装は画像をいつも出すので、3D の下部外装（GLB）はいつも隠す
+  //   画像の表示・非表示は main.js が onFull2D で受け取って切り替える
+  let use2D = false, full2D = null, onFull2D = null;
+  function setExterior2D(on, cb) { use2D = !!on; onFull2D = cb || null; full2D = null; }
+  function apply2D(same) {
+    const on = use2D && theme === 'royal';
+    const full = on && same;
+    const ext = scene.children.find(o => o.name === 'Royal front cabinet study');
+    if (ext) ext.visible = !full;
+    if (cabinet) for (const c of cabinet.children) if (c.userData.tempConsole && !c.isMesh) c.visible = !on;   // 下部外装の GLB
+    if (full !== full2D) { full2D = full; if (onFull2D) onFull2D(full, on); }
+  }
+  // 3D の点（cm）が「全体」の構図で画面のどこに写るか（px）
+  function projectFull(x, y, z) {
+    updateFixedCam();
+    const v = new THREE.Vector3(x, y, z).project(fixedCam);
+    return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight };
+  }
+  // ---- 試験：GPT の内装画像（royal）----
+  //   背面・左右の側面・天井：画像の色をそのまま出す（今の面の絵を差し替える）
+  //   天井：照明と金の仕切りも画像に描いてあるので、3D の照明の箱と仕切りの箱を隠す（斜めの面・側面のレールは残す）
+  //   床：仕上げ版の床の模様（反射の下地）を差し替える。反射はそのまま
+  //   背景：画面に固定した背景（中央で切り取る）
+  const USE_GPT_INTERIOR = true;
+  const gptTex = {};
+  if (USE_GPT_INTERIOR) {
+    const loader = new THREE.TextureLoader();
+    for (const k of ['back', 'left', 'right', 'ceiling', 'floor', 'background']) {
+      loader.load(`./assets/interior2d/royal_${k}.png`, t => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        if (k === 'floor') { t.flipY = false; t.needsUpdate = true; }   // 床の模様は「上が奥」（仕上げ版の床の座標に合わせる）
+        gptTex[k] = t;
+        applyGptInterior();
+      });
+    }
+  }
+  function applyGptInterior() {
+    if (!USE_GPT_INTERIOR || !study || theme !== 'royal' || !cabinet) return;
+    const meshes = cabinet.children.filter(o => o.isMesh);
+    // 背面
+    const back = meshes[0];
+    if (gptTex.back && back.material.map !== gptTex.back) { back.material.map = gptTex.back; back.material.needsUpdate = true; }
+    // 左右の側面：ガラスの後ろに置く（ガラスの映り込みが画像の手前に出るように）
+    for (const o of meshes) {
+      if (Math.abs(Math.abs(o.position.x) - 19.95) > 0.02 || !o.material.map) continue;
+      const t = o.position.x < 0 ? gptTex.left : gptTex.right;
+      if (!t) continue;
+      o.position.x = Math.sign(o.position.x) * 19.99;
+      o.material.map = t; o.material.transparent = false;
+      o.material.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), 47.95)];   // 天井より上は描かない（筐体の外に見えてしまうため）
+      o.material.needsUpdate = true;
+    }
+    // 天井
+    const inner = scene.children.find(o => o.name === 'Royal interior review');
+    if (inner && gptTex.ceiling) for (const o of inner.children) {
+      if (!o.isMesh) continue;
+      const p = o.position;
+      if (o.geometry.type === 'PlaneGeometry' && Math.abs(p.y - 47.95) < 0.01) {
+        if (o.material.map !== gptTex.ceiling) { o.material.map = gptTex.ceiling; o.material.needsUpdate = true; }
+      } else if (p.y > 47.2 && p.y < 47.95 && Math.abs(p.z) <= 13.75 && Math.abs(Math.abs(p.x) - 17.58) > 0.01) {
+        o.visible = false;   // 照明の箱・金の仕切り・小さな照明
+      }
+    }
+    // 床の模様
+    if (gptTex.floor) for (const tr of tracked) tr.group.traverse(o => {
+      if (!o.userData.floor || o.material.userData.gptFloor) return;
+      const m = o.material, orig = m.onBeforeCompile;
+      m.onBeforeCompile = (prog, r) => { orig.call(m, prog, r); if (prog.uniforms.royalStone) prog.uniforms.royalStone.value = gptTex.floor; };
+      m.userData.gptFloor = true; m.needsUpdate = true;
+    });
+  }
+  // 背景：画面いっぱいに、縦横の比を保って中央で切り取る
+  function fitGptBackground() {
+    const t = gptTex.background;
+    if (!USE_GPT_INTERIOR || !t || theme !== 'royal') return;
+    if (scene.background !== t) scene.background = t;
+    const ca = canvas.clientWidth / canvas.clientHeight, ia = t.image.width / t.image.height;
+    if (ca > ia) { t.repeat.set(1, ia / ca); t.offset.set(0, (1 - ia / ca) / 2); }
+    else { t.repeat.set(ca / ia, 1); t.offset.set((1 - ca / ia) / 2, 0); }
+  }
+  // ---- 試験：Codex の royal 仕上げ版を付ける・外す ----
+  //   Codex の mountRoyalStudy をそのまま呼ぶ。床の作り直し・テーマの切り替えのたびに付け直す
+  let study = null, studyToken = 0;
+  function unmountStudy() {
+    studyToken++;
+    if (study) { study.dispose(); study = null; }
+  }
+  async function remountStudy() {
+    unmountStudy();
+    const token = studyToken;
+    if (!USE_ROYAL_FINISH || theme !== 'royal' || !round || !cabinet) return;
+    const target = cabinet;
+    const back = target.children.find(o => o.isMesh);   // 背面の絵が読み込まれるまで待つ（内装がこの絵を使う）
+    while (!(back && back.material.map && back.material.map.image && window.__layout && scene.children.includes(target))) {   // 操作ボタンの配置が済むのも待つ（mountRoyalStudy が確認する）
+      await new Promise(r => setTimeout(r, 50));
+      if (token !== studyToken || target !== cabinet) return;
+    }
+    try {
+      const s = await mountRoyalStudy({ THREE, renderer, scene, cabinet: target, camera, tracked }, './assets/cabinet3d/royal-console.glb');
+      if (token !== studyToken || target !== cabinet) { s.dispose(); return; }
+      study = s;
+      applyGptInterior();
+    } catch (e) { console.warn('royal 仕上げ版の組み込みに失敗', e); }
   }
 
   // 景品パネル：板の後ろ（移動範囲の奥より後ろ）に立てる。絵は呼び出し側が canvas で渡す
@@ -708,6 +900,7 @@ export function createScene(THREE, canvas) {
   }
 
   return {
+    setExterior2D, projectFull,
     consoleRect,   // 試験：操作ボタンを置く場所
     setControlsReserve,
     poseInfo: (dist, name = 'front') => { const saved = camDistance; camDistance = dist; const p = viewPose(name); camDistance = saved; const L = layoutFull();

@@ -600,21 +600,60 @@ async function boot() {
   function layoutControls() {
     if (!document.body.classList.contains('full-layout')) return;
     const short = window.innerHeight < 700;   // 縦が短い画面は帯と余白を少し詰める
-    const TICKER_H = short ? 18 : 22, TICKER_GAP = short ? 4 : 6, CTL_PAD_BOTTOM = short ? 6 : 8;
+    // 下部外装の装飾の内側の平面（view.consoleRect）に、案内帯とボタンを収める
+    const TICKER_H = short ? 18 : 20, TICKER_GAP = short ? 4 : 6;
+    const IN_TOP = 3, IN_SIDE = short ? 4 : 6, IN_BOTTOM = short ? 5 : 8;   // 平面の端からの余白（下は王冠・月桂樹の装飾との間）
     const ctl = document.getElementById('controls'), tk = document.getElementById('ticker');
     ctl.style.height = 'auto'; ctl.style.top = '0px'; ctl.style.bottom = 'auto';
     const need = ctl.offsetHeight;   // ボタンに必要な高さ
-    view.setControlsReserve(TICKER_H + TICKER_GAP + need + CTL_PAD_BOTTOM + 4);
+    const ROW_GAP = short ? 6 : 10;   // ①② の段と下の段の間の最小の間（下の段は平面の下の端に寄せる）
+    view.setControlsReserve(IN_TOP + TICKER_H + TICKER_GAP + need + ROW_GAP + IN_BOTTOM);
     const r = view.consoleRect();
-    const pad = r.width * 0.03;
-    ctl.style.left = (r.left + pad) + 'px';
-    ctl.style.width = (r.width - pad * 2) + 'px';
-    ctl.style.top = (r.top + 4 + TICKER_H + TICKER_GAP) + 'px';
-    ctl.style.height = (r.bottom - CTL_PAD_BOTTOM - (r.top + 4 + TICKER_H + TICKER_GAP)) + 'px';
-    tk.style.left = (r.left + pad) + 'px'; tk.style.width = (r.width - pad * 2) + 'px'; tk.style.right = 'auto';
-    tk.style.top = (r.top + 4) + 'px'; tk.style.height = TICKER_H + 'px';
+    const left = r.left + IN_SIDE, width = r.width - IN_SIDE * 2;
+    const tkTop = r.top + IN_TOP, ctlTop = tkTop + TICKER_H + TICKER_GAP;
+    ctl.style.left = left + 'px'; ctl.style.width = width + 'px';
+    ctl.style.top = ctlTop + 'px';
+    ctl.style.height = (r.bottom - IN_BOTTOM - ctlTop) + 'px';
+    tk.style.left = left + 'px'; tk.style.width = width + 'px'; tk.style.right = 'auto';
+    tk.style.top = tkTop + 'px'; tk.style.height = TICKER_H + 'px';
     window.__layout = r;
+    layout2D();
   }
+  // ---- 試験：GPT の 2D 外装（royal）----
+  //   画像の座標は 390×844 の全体画面を3倍にした下絵（1170×2532）の px
+  //   下絵の基準点（3D の点が写る位置）と、今の画面で同じ点が写る位置を合わせて置く
+  const USE_EXTERIOR_2D = true;
+  const EXT2D = {
+    // 前面（z = 15.5）：内装の開口部の角 (x ±17.4, y 48 / 0) が、下絵の (101, 443)・(1069, 1776)
+    front: { a: [-17.4, 48, 15.5], b: [17.4, 0, 15.5], ga: [101, 443], gb: [1069, 1776] },
+    // 下部外装（z = 16）：操作用平面の角 (x ±17.8, y −2.6 / −22.6) が、下絵の (85, 1857)・(1085, 2419)
+    console: { a: [-17.8, -2.6, 16], b: [17.8, -22.6, 16], ga: [85, 1857], gb: [1085, 2419] },
+    parts: {
+      upper:   { ref: 'front',   x: 15,   y: 0,    w: 1140, h: 472 },
+      pillarL: { ref: 'front',   x: 15,   y: 419,  w: 86,   h: 1421 },
+      pillarR: { ref: 'front',   x: 1069, y: 419,  w: 86,   h: 1421 },
+      band:    { ref: 'front',   x: 101,  y: 1750, w: 968,  h: 90 },
+      console: { ref: 'console', x: 0,    y: 1840, w: 1170, h: 692 }
+    }
+  };
+  function layout2D() {
+    if (!USE_EXTERIOR_2D) return;
+    const map = {};
+    for (const k of ['front', 'console']) {
+      const m = EXT2D[k], pa = view.projectFull(...m.a), pb = view.projectFull(...m.b);
+      const sx = (pb.x - pa.x) / (m.gb[0] - m.ga[0]), sy = (pb.y - pa.y) / (m.gb[1] - m.ga[1]);
+      map[k] = { sx, sy, ox: pa.x - m.ga[0] * sx, oy: pa.y - m.ga[1] * sy };
+    }
+    for (const img of document.querySelectorAll('#royal2d img')) {
+      const p = EXT2D.parts[img.dataset.part], m = map[p.ref];
+      img.style.left = (m.ox + p.x * m.sx) + 'px'; img.style.top = (m.oy + p.y * m.sy) + 'px';
+      img.style.width = (p.w * m.sx) + 'px'; img.style.height = (p.h * m.sy) + 'px';
+    }
+  }
+  if (USE_EXTERIOR_2D) view.setExterior2D(true, (full, on) => {
+    document.body.classList.toggle('ext2d', on);
+    document.body.classList.toggle('ext2d-full', full);
+  });
   window.addEventListener('resize', () => requestAnimationFrame(layoutControls));
   window.__poseInfo = (d, n) => view.poseInfo(d, n);   // 試験：カメラの値を調べる用
 

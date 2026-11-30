@@ -16,8 +16,8 @@
         "armHeight": 45
       },
       "arm": {
-        "speedX": 10,
-        "speedZ": 10,
+        "speedX": 8,
+        "speedZ": 8,
         "accel": 100,
         "decel": 100,
         "descendSpeed": 9,

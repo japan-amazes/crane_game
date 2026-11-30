@@ -21,7 +21,7 @@ const SCHEMA = [
   { path: 'field.zFront', label: '移動範囲：手前（初期位置）', min: 2, max: 12, step: 0.5, unit: 'cm' },
   { path: 'field.zBack', label: '移動範囲：奥', min: -10, max: -2, step: 0.5, unit: 'cm' },
   { path: 'field.armHeight', label: 'アームの高さ（標準の板の上面から）', min: 35, max: 55, step: 0.1, unit: 'cm' },
-  { path: 'arm.dropLimit', label: '下降制限（止まる高さ・標準の板の上面から）', min: 10, max: 30, step: 0.1, unit: 'cm' },
+  { path: 'arm.dropLimit', label: '下降制限（止まる高さ・標準の板の上面から）', min: 10, max: 40, step: 0.1, unit: 'cm' },
   { path: 'arm.holdTime', label: '下での待ち時間', min: 0.5, max: 2, step: 0.1, unit: '秒' },
   { path: 'arm.ascendSpeed', label: '引き上げの速さ', min: 2, max: 15, step: 0.5, unit: 'cm/s' },
   { group: 'チェーン' },

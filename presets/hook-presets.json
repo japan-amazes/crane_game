@@ -40,7 +40,7 @@
       "ring": {
         "diameter": 5,
         "thickness": 0.8,
-        "mass": 15,
+        "mass": 30,
         "yawDeg": 70,
         "friction": 0.15,
         "linearDamping": 0.1,

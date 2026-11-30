@@ -466,7 +466,7 @@ export function createScene(THREE, canvas) {
         fov: 40,
         pos: new THREE.Vector3(h.x + d * 0.45, h.y + 5, h.z + d * 0.9),
         look: new THREE.Vector3(h.x, h.y + 1.5, h.z + 0.8),
-        offY: 0.5 - layoutFull().playCenter   // 試験：見ている点を上のプレイ領域の中央へ
+        offY: 0.5 - playCenter()   // 試験：見ている点を上のプレイ領域の中央へ
       };
     }
     // 手前の枠（キュート・クール）を置くときに使う、今までの「近い」
@@ -476,27 +476,40 @@ export function createScene(THREE, canvas) {
     // 試験：新しい画面構成
     //   全体：完成予想図に合わせた構図（layoutFull で決める）
     //   中・近い：全体と同じ横の画角・高さ・水平な視線のまま前へ寄る。上のプレイ領域の中央に、板からアームまで（y ≒ 22）が来るようにずらす
+    const OPEN = { halfW: 17.4, bottom: 0, top: 48, z: 15.5 };   // 手前のガラス面（柱の内側の開口部）
+    const midY = (OPEN.top + OPEN.bottom) / 2;
+    const hookPt = new THREE.Vector3(h.x, h.y, h.z);
+    const toward = (base, k) => {   // base から、フックに向かって k 倍に寄る（フックは画面の同じ位置のまま）
+      const pos = hookPt.clone().add(base.pos.clone().sub(hookPt).multiplyScalar(1 / k));
+      return { fov: base.fov, pos, look: pos.clone().add(new THREE.Vector3(0, 0, -100)), offY: base.offY };
+    };
+    let full, mid, near;
+    if (!FULL_SCREEN()) {
+      // main と同じ形：全体＝手前のガラス面がちょうど丸ごと入る距離。中＝フックに向かって 1.2 倍。近い＝1.44 倍
+      const HFOV = 51.7;   // 横の画角（前の全体画面と同じ）
+      const tH = Math.tan(HFOV * Math.PI / 360), tV = tH / aspect;
+      const fov = 2 * Math.atan(tV) * 180 / Math.PI;
+      const dz = Math.max(OPEN.halfW / (tH * 0.98), (OPEN.top - OPEN.bottom) / 2 / (tV * 0.96));
+      full = { fov, pos: new THREE.Vector3(0, midY, OPEN.z + dz), look: new THREE.Vector3(0, midY, -100), offY: 0 };
+      mid = toward(full, 1.2); near = toward(full, 1.44);
+    } else {
     const L = layoutFull();
-    const full = L.pose;
+    full = L.pose;
     const tH = Math.tan(L.hHalf), tV = Math.tan(full.fov * Math.PI / 360);
     // 中：手前のガラス面（柱の内側の開口部 x ±17.4、y 0〜48、z = 15.5）が、上のプレイ領域にちょうど丸ごと入る距離
     //   視線は水平、高さは開口部の真ん中（y 24）。開口部の真ん中が、プレイ領域の真ん中に来るようにずらす
-    const OPEN = { halfW: 17.4, bottom: 0, top: 48, z: 15.5 };
-    const midY = (OPEN.top + OPEN.bottom) / 2;
     const dzMid = Math.max(OPEN.halfW / (tH * 0.98), (OPEN.top - OPEN.bottom) / 2 / (tV * L.consoleTop * 0.96));
-    const mid = { fov: full.fov, pos: new THREE.Vector3(0, midY, OPEN.z + dzMid), look: new THREE.Vector3(0, midY, -100), offY: 0.5 - L.playCenter };
+    mid = { fov: full.fov, pos: new THREE.Vector3(0, midY, OPEN.z + dzMid), look: new THREE.Vector3(0, midY, -100), offY: 0.5 - L.playCenter };
     // 近い：中から、フックに向かって 1.2 倍に寄る（フックは画面の同じ位置のまま、まわりが大きくなる）
-    const NEAR_ZOOM = 1.2;
-    const hookPt = new THREE.Vector3(h.x, h.y, h.z);
-    const nearPos = hookPt.clone().add(mid.pos.clone().sub(hookPt).multiplyScalar(1 / NEAR_ZOOM));
-    const near = { fov: full.fov, pos: nearPos, look: nearPos.clone().add(new THREE.Vector3(0, 0, -100)), offY: mid.offY };
+    near = toward(mid, 1.2);
+    }
     const front = camDistance === 2 ? near : camDistance === 1 ? mid : full;
     if (name === 'zoomFront') {
       // 正面ズーム：正面と同じ向き・角度のまま、フック付近へ寄る（見える幅は斜めズームと同じ）
       const dir = front.look.clone().sub(front.pos).normalize();
       const look = new THREE.Vector3(h.x, h.y + 1.5, h.z);
       const dz = Math.max(16, fit(11, 40));
-      return { fov: 40, pos: look.clone().addScaledVector(dir, -dz), look, offY: 0.5 - layoutFull().playCenter };
+      return { fov: 40, pos: look.clone().addScaledVector(dir, -dz), look, offY: 0.5 - playCenter() };
     }
     return front;
   }
@@ -597,7 +610,7 @@ export function createScene(THREE, canvas) {
     }
     // 試験：上のプレイ領域は今のカメラで、下部外装（操作パネル）は「全体」のカメラで描く
     //   全体の構図で止まっているときは、同じ絵なので1回で描く
-    const same = viewName === 'front' && camDistance === 0 && !tween;
+    const same = !FULL_SCREEN() || (viewName === 'front' && camDistance === 0 && !tween);
     if (study) study.update(camera);   // 仕上げ版の床の反射（カメラが変わったときだけ描き直される）
     apply2D(same);
     fitGptBackground();
@@ -641,6 +654,9 @@ export function createScene(THREE, canvas) {
       planeBottom: frac(CONTROL_PLANE.bottom, TEMP_CONSOLE.front) - offY
     };
   }
+  // 試験：画面全体に筐体を描く構成（下部外装の中にボタン）を使うか。false なら main と同じ形（上がゲーム画面、下がボタンのパネル）
+  const FULL_SCREEN = () => document.body.classList.contains('full-layout');
+  function playCenter() { return FULL_SCREEN() ? layoutFull().playCenter : 0.5; }
   function layoutFull() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
     const key = `${w}x${h}:${controlsReserve}`;
@@ -771,7 +787,7 @@ export function createScene(THREE, canvas) {
     const full = on && same;
     const ext = scene.children.find(o => o.name === 'Royal front cabinet study');
     if (ext) ext.visible = !full;
-    if (cabinet) for (const c of cabinet.children) if (c.userData.tempConsole && !c.isMesh) c.visible = !on;   // 下部外装の GLB
+    if (cabinet) for (const c of cabinet.children) if (c.userData.tempConsole) c.visible = FULL_SCREEN() && !on;   // 下部外装：画面全体の構成のときだけ（2D外装なら画像）
     if (full !== full2D) { full2D = full; if (onFull2D) onFull2D(full, on); }
   }
   // 3D の点（cm）が「全体」の構図で画面のどこに写るか（px）

@@ -403,9 +403,12 @@ async function boot() {
     fitFont(g, cat.name, 52, 'bold', 'sans-serif', 2 * (starsL - 16 - W / 2));
     g.fillText(cat.name, W / 2, 47);
     // 画像の余白を切り落として、カテゴリー帯の下いっぱいに出す（品名は出さない。マイボックスと結果画面で出す）
-    prizeMod.paintPrizeFit(g, it, 30, 105, W - 60, H - 125);
+    { const aw = W - 60, ah = H - 125, k = PANEL_IMAGE_SCALE;   // 画像はまわりに余白を残して、絵の部分の真ん中に置く
+      prizeMod.paintPrizeFit(g, it, 30 + aw * (1 - k) / 2, 105 + ah * (1 - k) / 2, aw * k, ah * k); }
     return c;
   }
+  // 景品パネルの画像の大きさ（絵の部分に対する割合）
+  const PANEL_IMAGE_SCALE = 0.75;
   // クールの景品パネル：紺色の六角形（ハニカム）模様、青く光るふち、白い商品名に青いふち取り
   function prizePanelCool(it) {
     const W = 900, H = 840;
@@ -598,7 +601,7 @@ async function boot() {
   // 試験：操作ボタンを、仮の下部外装の前面に合わせて置く（画面の大きさが変わるたびに合わせ直す）
   //   外装の中：上に流れる文字の帯（TICKER_H）、その下に操作ボタン、底に余白（CTL_PAD_BOTTOM）
   function layoutControls() {
-    if (!document.body.classList.contains('full-layout')) return;
+    if (!document.body.classList.contains('full-layout')) { window.__layout = window.__layout || {}; return; }   // main と同じ形：ボタンは CSS のまま
     const short = window.innerHeight < 700;   // 縦が短い画面は帯と余白を少し詰める
     // 下部外装の装飾の内側の平面（view.consoleRect）に、案内帯とボタンを収める
     //   ボタンは決まった大きさ（DESIGN_W の幅）で並べてから、平面に入るように丸ごと縮小する（大きくはしない）
@@ -627,7 +630,7 @@ async function boot() {
   // ---- 試験：GPT の 2D 外装（royal）----
   //   画像の座標は 390×844 の全体画面を3倍にした下絵（1170×2532）の px
   //   下絵の基準点（3D の点が写る位置）と、今の画面で同じ点が写る位置を合わせて置く
-  const USE_EXTERIOR_2D = true;
+  const USE_EXTERIOR_2D = false;   // 新しいカメラでは使わない（前の全体画面のカメラに合わせた画像のため）
   const EXT2D = {
     // 前面（z = 15.5）：内装の開口部の角 (x ±17.4, y 48 / 0) が、下絵の (101, 443)・(1069, 1776)
     front: { a: [-17.4, 48, 15.5], b: [17.4, 0, 15.5], ga: [101, 443], gb: [1069, 1776] },

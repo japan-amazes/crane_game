@@ -33,6 +33,7 @@ const SCHEMA = [
   { group: 'リング' },
   { path: 'ring.diameter', label: '直径（外径）', min: 3, max: 10, step: 0.1, unit: 'cm' },
   { path: 'ring.thickness', label: '太さ', min: 0.4, max: 1.0, step: 0.05, unit: 'cm' },
+  { path: 'ring.mass', label: '重さ（開発用）', min: 5, max: 60, step: 1, unit: 'g', dev: true },   // dev：開発中だけ表示
   { path: 'ring.yawDeg', label: '向き', min: 0, max: 180, step: 5, unit: '°' },
   { path: 'ring.friction', label: 'すべりにくさ', min: 0.05, max: 0.8, step: 0.05, unit: '' },
   { path: 'ring.angularDamping', label: '回りにくさ', min: 0.2, max: 2, step: 0.1, unit: '' },
@@ -184,6 +185,7 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
     }
 
     for (const item of SCHEMA) {
+      if (item.dev && !dev) continue;   // 開発用の項目は、開発中だけ
       if (item.group) {
         const g = el('div', 'dbg-group');
         g.textContent = item.group;

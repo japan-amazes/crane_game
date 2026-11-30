@@ -570,6 +570,22 @@ export function createScene(THREE, canvas) {
     }
   }
 
+  // 真下ガイドの形（デフォルト・キュート）：リングの向きに合わせた細長い楕円
+  //   リングを真上から見た形と同じ向き（リングの面の横の向きが長い方）。リングが寝ると丸に近づく
+  //   クールは今まで通り（赤い十字）
+  const GUIDE_ELLIPSE = { long: 1.25, thin: 0.28 };   // 長い方（今の丸の何倍）／縦に立ったリングのときの細さ（長い方に対する割合）
+  const ringNormal = new THREE.Vector3();
+  function shapeGuide(ringGroup) {
+    if (theme === 'cool' || !ringGroup) { guide.rotation.set(-Math.PI / 2, 0, 0); guide.scale.set(1, 1, 1); return; }
+    ringNormal.set(0, 0, 1).applyQuaternion(ringGroup.quaternion);   // リングの面の向き（穴の向き）
+    const h = Math.hypot(ringNormal.x, ringNormal.z);
+    const flat = Math.min(1, Math.abs(ringNormal.y));               // 1＝寝ている、0＝縦に立っている
+    const ratio = GUIDE_ELLIPSE.thin + (1 - GUIDE_ELLIPSE.thin) * flat;
+    // 長い方の向き＝リングの面の中の、水平な向き（穴の向きに直角）
+    const dx = h > 1e-4 ? -ringNormal.z / h : 1, dz = h > 1e-4 ? ringNormal.x / h : 0;
+    guide.rotation.set(-Math.PI / 2, 0, Math.atan2(-dz, dx));
+    guide.scale.set(GUIDE_ELLIPSE.long, GUIDE_ELLIPSE.long * ratio, 1);
+  }
   // 目印を置く高さ：アームの真下が板の上なら板の上面、外なら台の床面
   function guideHeight(a) {
     const b = round.preset.board;
@@ -593,7 +609,7 @@ export function createScene(THREE, canvas) {
   function render(alpha = 1) {
     resize();
     updateTween();
-    let armGroup = null;
+    let armGroup = null, ringGroup = null;
     for (const t of tracked) {
       const p = t.body.translation(), q = t.body.rotation();
       tmpP.set(p.x, p.y, p.z);
@@ -601,12 +617,14 @@ export function createScene(THREE, canvas) {
       t.group.position.lerpVectors(t.prevP, tmpP, alpha);
       t.group.quaternion.slerpQuaternions(t.prevQ, tmpQ, alpha);
       if (round && t.body === round.arm.body) armGroup = t.group;
+      if (round && t.body === round.ring.body) ringGroup = t.group;
     }
     updateGantry(armGroup);
     if (round) {
       guide.visible = showGuide;
       const a = armGroup ? armGroup.position : round.arm.pos;
       guide.position.set(a.x, guideHeight(a), a.z);
+      shapeGuide(ringGroup);
     }
     // 試験：上のプレイ領域は今のカメラで、下部外装（操作パネル）は「全体」のカメラで描く
     //   全体の構図で止まっているときは、同じ絵なので1回で描く

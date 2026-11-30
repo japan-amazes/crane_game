@@ -381,6 +381,9 @@ async function boot() {
       if (g.measureText(text).width <= maxW) return;
     }
   }
+  // デフォルトの景品パネルの背景：'pink'（完成予想図）／'crimson'／'champagne'／'category'（今まで：カテゴリーの色）
+  let ROYAL_PANEL_BG = 'crimson';
+  window.__setPanelBg = v => { ROYAL_PANEL_BG = v; if (prize) view.setPrizePanel(prizePanelCanvas(prize), debug.currentPreset().field); };   // 試験：見本を撮る用
   // パネル（横30cm×縦28cm）と同じ縦横比の絵：上の帯にカテゴリーと★、真ん中に大きく景品、下に景品名
   function prizePanelCanvas(it) {
     if (theme === 'cool') return prizePanelCool(it);
@@ -390,9 +393,24 @@ async function boot() {
     c.width = W; c.height = H;
     const g = c.getContext('2d');
     const cat = prizeMod.findCategory(it.cat);
+    if (royal && ROYAL_PANEL_BG === 'pink') {          // 案1：完成予想図と同じ、白に近い色から薄いピンク
+      const grad = g.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#fff6f4'); grad.addColorStop(0.55, '#f7c9c6'); grad.addColorStop(1, '#ec9a98');
+      g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    } else if (royal && ROYAL_PANEL_BG === 'crimson') { // 案2：深紅の壁と同じ系統、真ん中を明るく
+      g.fillStyle = '#4a0811'; g.fillRect(0, 0, W, H);
+      const sp = g.createRadialGradient(W / 2, H * 0.55, 20, W / 2, H * 0.55, W * 0.62);
+      sp.addColorStop(0, '#c23a4a'); sp.addColorStop(0.5, '#7d1424'); sp.addColorStop(1, '#3a050c');
+      g.fillStyle = sp; g.fillRect(0, 0, W, H);
+    } else if (royal && ROYAL_PANEL_BG === 'champagne') { // 案3：シャンパンゴールド
+      const grad = g.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#fffaf0'); grad.addColorStop(0.5, '#f3e2bb'); grad.addColorStop(1, '#d9bc82');
+      g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    } else {
     const grad = g.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, cat.color);
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    }
     g.fillStyle = royal ? '#5c0b16' : cat.color; g.fillRect(0, 0, W, 90);
     if (royal) { g.strokeStyle = '#d9a53a'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10); g.fillStyle = '#d9a53a'; g.fillRect(0, 86, W, 6); }
     g.fillStyle = '#fff'; g.font = 'bold 52px sans-serif'; g.textBaseline = 'middle';
@@ -441,7 +459,8 @@ async function boot() {
     fitFont(g, `// ${cat.name} //`, 50, '800', `${PANEL_FONT}, sans-serif`, 2 * (starsL - 16 - W / 2));
     g.fillText(`// ${cat.name} //`, W / 2, 78);
     // 画像の余白を切り落として、カテゴリー帯の下いっぱいに出す（品名は出さない。マイボックスと結果画面で出す）
-    prizeMod.paintPrizeFit(g, it, 50, 120, W - 100, H - 160);
+    { const aw = W - 100, ah = H - 160, k = PANEL_IMAGE_SCALE;   // デフォルト・キュートと同じ大きさの割合
+      prizeMod.paintPrizeFit(g, it, 50 + aw * (1 - k) / 2, 120 + ah * (1 - k) / 2, aw * k, ah * k); }
     return c;
   }
 

@@ -187,6 +187,9 @@
   .m-alert-box p { margin: 0 0 16px; font-size: 14px; font-weight: 800; line-height: 1.6; color: #fff; text-wrap: balance; }
   .m-alert-box p span { display: inline-block; }   /* 句読点までのまとまりの途中では改行しない */
   .m-alert-box button { width: 100%; }
+  /* 確認の [キャンセル][OK]：横に並べる */
+  .m-confirm { display: flex; gap: 10px; }
+  .m-confirm button { flex: 1; width: auto; }
   #modal { position: fixed; inset: 0; z-index: 20; background: #1a0b2fb3; display: flex; align-items: center; justify-content: center; padding: 12px; }
   #modal[hidden] { display: none; }
   #btnDebug[hidden], .dbg-row[hidden] { display: none; }

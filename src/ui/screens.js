@@ -27,6 +27,16 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     root.appendChild(el);
     el.querySelector('[data-ok]').addEventListener('click', () => el.remove());
   }
+  // 確認：今の画面の上に [キャンセル][OK] を重ねる（誤操作の対策）。OK なら onOk を呼ぶ。lines は1行ずつ
+  function showConfirm(lines, onOk) {
+    const el = document.createElement('div');
+    el.className = 'm-alert';
+    el.innerHTML = `<div class="m-alert-box"><p>${lines.map(t => `<span>${t}</span>`).join('<br>')}</p>
+      <div class="m-confirm"><button class="big" data-cancel>キャンセル</button><button class="big" data-ok>OK</button></div></div>`;
+    root.appendChild(el);
+    el.querySelector('[data-cancel]').addEventListener('click', () => el.remove());
+    el.querySelector('[data-ok]').addEventListener('click', () => { el.remove(); onOk(); });
+  }
 
   function stars(n, max = n) {
     return '<span class="stars">' + '★'.repeat(n) + '<span class="off">' + '★'.repeat(Math.max(0, max - n)) + '</span></span>';
@@ -154,10 +164,12 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     root.querySelectorAll('[data-use]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.use;
       if (id === 'catPick') { showCatPick(); return; }
-      const r = onUseItem(id);
-      if (r && r.close) { close(); return; }
-      showItems(r ? r.msg : '');
-      if (r && r.alert) showAlert(r.alert);
+      showConfirm([ITEMS.find(x => x.id === id).name, '使用しますか？'], () => {
+        const r = onUseItem(id);
+        if (r && r.close) { close(); return; }
+        showItems(r ? r.msg : '');
+        if (r && r.alert) showAlert(r.alert);
+      });
     }));
   }
 
@@ -169,9 +181,11 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
       <div class="m-cats">${CATEGORIES.map(c => `<button data-cat="${c.id}" style="--cat:${c.color}">${c.name}</button>`).join('')}</div>`);
     root.querySelector('[data-back]').addEventListener('click', () => showItems());
     root.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => {
-      const r = onUseItem('catPick', b.dataset.cat);
-      if (r && r.close) { close(); return; }
-      showItems(r ? r.msg : '');
+      showConfirm([`${b.textContent}に変えますか？`], () => {
+        const r = onUseItem('catPick', b.dataset.cat);
+        if (r && r.close) { close(); return; }
+        showItems(r ? r.msg : '');
+      });
     }));
   }
 
@@ -221,7 +235,7 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
         <button class="m-x" data-close>×</button>
       </div>
       ${msg ? `<div class="m-msg">${msg}</div>` : ''}
-      <div class="m-items">${ITEMS.map(it => `
+      <div class="m-items">${[...ITEMS].sort((x, y) => x.price - y.price).map(it => `
         <div class="m-item">
           <div class="m-item-ic">${iconTag(it)}</div>
           <div class="m-item-txt"><b>${it.name}</b> <span>所持 ×${progress.itemCount(it.id)}</span><small>${it.desc}</small></div>
@@ -230,7 +244,8 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
       <div class="m-note">交換したアイテムは、マイボックスの「アイテム」から使えます。ポイントは、同じ景品をまた取ると貯まります</div>`);
     root.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
       const it = ITEMS.find(x => x.id === b.dataset.buy);
-      showShop(progress.buyItem(it.id) ? `${it.name}と交換しました` : 'ポイントが足りません');
+      showConfirm([`${it.name}（${it.price}pt）`, '交換しますか？'], () =>
+        showShop(progress.buyItem(it.id) ? `${it.name}と交換しました` : 'ポイントが足りません'));
     }));
   }
 

@@ -649,17 +649,19 @@ export function createScene(THREE, canvas) {
   //   横（左〜右）：①を離したあと出る。②でアームが奥へ動く間、一緒に動く
   //   見た目：細い明るい芯＋まわりにぼんやり光る赤いにじみ（加算合成）
   const AIM = { core: 0.1, glow: 0.9, lift: 0.3, x0: -20, x1: 20, z0: -14.6, z1: 15.5 };
-  const glowTex = (() => {   // 横方向に、真ん中が明るく端へ消えていく帯
+  // 色：キュートだけネオングリーン（ピンクの床・青い板でも目立つように）。ロイヤル・クールは赤
+  const AIM_COLOR = { cute: { core: 0x39ff14, glow: 0x39ff14 }, other: { core: 0xff2020, glow: 0xff3c3c } };
+  const glowTex = (() => {   // 横方向に、真ん中が明るく端へ消えていく帯（白で作って、材質の色で染める）
     const c = document.createElement('canvas'); c.width = 64; c.height = 4;
     const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 64, 0);
-    gr.addColorStop(0, 'rgba(255,0,0,0)'); gr.addColorStop(0.35, 'rgba(255,30,30,0.35)');
-    gr.addColorStop(0.5, 'rgba(255,60,60,0.9)'); gr.addColorStop(0.65, 'rgba(255,30,30,0.35)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+    gr.addColorStop(0.5, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.65, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 64, 4);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
   // 芯は普通の重ね方（白い板の上でも赤く見えるように。加算だと白に消える）
   const coreMat = new THREE.MeshBasicMaterial({ color: 0xff2020, toneMapped: false, depthWrite: false });
-  const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffffff, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff3c3c, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);   // 寝かせた 1×1 の板（テクスチャの横＝x）
   function makeBeam(along) {   // along：'z'＝縦（手前〜奥） / 'x'＝横
     const g = new THREE.Group();
@@ -675,6 +677,10 @@ export function createScene(THREE, canvas) {
   beamV.position.z = (AIM.z0 + AIM.z1) / 2; beamH.position.x = (AIM.x0 + AIM.x1) / 2;
   let aimOnV = false, aimOnH = false, aimX = 0;
   function setAimLines(v, h) { aimOnV = v; aimOnH = h; }
+  function setAimColor(th) {
+    const c = AIM_COLOR[th === 'cute' ? 'cute' : 'other'];
+    coreMat.color.setHex(c.core); glowMat.color.setHex(c.glow);
+  }
   function updateAim(armGroup) {
     const a = armGroup ? armGroup.position : round.arm.pos;
     const ph = round.arm.phase;
@@ -863,6 +869,7 @@ export function createScene(THREE, canvas) {
     applyThemeLight(theme);
     scene.background = new THREE.Color(cabinetMod.backgroundColor(theme));
     guide.material.map = guideTex[theme];
+    setAimColor(theme);
     guide.material.color.set(theme === 'cool' ? 0xffffff : 0x000000);
     guide.material.opacity = theme === 'cool' ? 1 : 0.55;
     guide.material.needsUpdate = true;

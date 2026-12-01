@@ -34,7 +34,9 @@ export function createProgress(stageTotal) {
     trainingUnlocked: false,   // 全コンプリートで特訓モードが開放される
     round: 0,          // 今のラウンド（0始まり。0＝ラウンド1）
     roundsDone: [],    // 全コンプリートしたことのあるラウンド
-    roundPick: false,  // 次のラウンドを選ぶ画面を出す（選ぶ前に閉じても、次に開いたときに出す）
+    roundPick: false,  // （使わない。前の版の「次のラウンドを選ぶ画面」）
+    rounds: {},        // 今遊んでいないラウンドの記録：ラウンド番号 → { stage, frontier, cleared, box, completed, prizes }
+                       //   今のラウンドの記録は、上の stage・frontier・cleared・box・completed・prizes に入っている
     credits: DAILY_CREDITS,
     creditDay: today(),
     regenAt: Date.now(),  // 時間の回復を数え始めた時刻
@@ -63,7 +65,34 @@ export function createProgress(stageTotal) {
   if (!Number.isFinite(st.round)) st.round = st.lap > 0 ? 1 : 0;
   st.round = Math.min(Math.max(0, st.round), ROUNDS.length - 1);
   if (!Array.isArray(st.roundsDone)) st.roundsDone = [];
+  if (!st.rounds || typeof st.rounds !== 'object') st.rounds = {};
+  st.roundPick = false;   // ラウンドを選ぶ画面はなくした（ステージの画面で選ぶ）
   setRound(st.round);
+  // ラウンドごとの記録（ステージの進み具合・景品）を入れ替える
+  const PER_ROUND = ['stage', 'frontier', 'cleared', 'box', 'completed', 'prizes'];
+  function stashRound() {
+    st.cleared = [...clearedSet];
+    st.rounds[st.round] = JSON.parse(JSON.stringify(Object.fromEntries(PER_ROUND.map(k => [k, st[k]]))));
+  }
+  function loadRound(r) {
+    const d = st.rounds[r] || {};
+    st.stage = clamp(d.stage || 0);
+    st.frontier = clamp(Math.max(d.frontier || 0, st.stage));
+    clearedSet.clear(); for (const i of d.cleared || []) clearedSet.add(i);
+    st.box = d.box || {}; st.completed = d.completed || []; st.prizes = d.prizes || {};
+    delete st.rounds[r];
+  }
+  function switchRound(r) {
+    r = Math.min(Math.max(0, Number(r) || 0), ROUNDS.length - 1);
+    if (r === st.round) return;
+    stashRound();
+    st.round = r;
+    setRound(r);
+    loadRound(r);
+    save();
+  }
+  // ラウンドを遊べるか：ラウンド1はいつも。ラウンド2以降は、1つ前のラウンドを全部そろえたことがあれば
+  function canPlayRound(r) { return r === 0 || st.roundsDone.includes(r - 1); }
   if (!Number.isFinite(st.regenAt)) st.regenAt = Date.now();
   if (!st.prizes || typeof st.prizes !== 'object') st.prizes = {};
   // 前の版の確定チケットは、カードパックに置き換える
@@ -139,6 +168,8 @@ export function createProgress(stageTotal) {
       return out;
     },
     count(id) { return st.box[id] || 0; },
+    // ラウンド r の景品の数（マイボックスで、ほかのラウンドを見るとき）
+    countIn(r, id) { const b = r === st.round ? st.box : (st.rounds[r] || {}).box || {}; return b[id] || 0; },
 
     // ---- 今出ている景品（再起動で引き直せないように保存しておく）----
     savedPrize() { return st.prizes[st.stage] || null; },
@@ -236,27 +267,14 @@ export function createProgress(stageTotal) {
 
     // ---- ラウンド ----
     get round() { return st.round; },
-    get roundPickPending() { return st.roundPick; },
-    // ラウンドを切り替える：マイボックスの景品を空にして、ステージに出ていた景品も引き直す
-    //   （ポイント・アイテム・カードパック・クレジット・ステージはそのまま）
-    startRound(i) {
-      st.round = Math.min(Math.max(0, Number(i) || 0), ROUNDS.length - 1);
-      setRound(st.round);
-      st.box = {};
-      st.completed = [];
-      st.prizes = {};
-      st.roundPick = false;
-      save();
-    },
-
-    // 開発用：周（ラウンド）だけを切り替える。マイボックス・コンプリートは消さない。ステージに出ていた景品は引き直す
-    devSetRound(i) {
-      st.round = Math.min(Math.max(0, Number(i) || 0), ROUNDS.length - 1);
-      setRound(st.round);
-      st.prizes = {};
-      st.roundPick = false;
-      save();
-    },
+    get roundPickPending() { return false; },
+    canPlayRound(r) { return canPlayRound(r); },
+    // 遊ぶラウンドを切り替える（ステージの画面から）。ラウンドごとの記録（ステージ・景品）は残す
+    //   （ポイント・アイテム・カードパック・クレジットは共通）
+    switchRound(r) { if (canPlayRound(r)) switchRound(r); },
+    startRound(r) { switchRound(r); },
+    // 開発用：遊べるかどうかに関係なく切り替える
+    devSetRound(r) { switchRound(r); },
 
     // ---- コレクション ----
     // 獲得した景品を入れる。戻り値：{ isNew, points, completedCat, allComplete, trainingNew, nextRound }
@@ -275,10 +293,14 @@ export function createProgress(stageTotal) {
         trainingNew = !st.trainingUnlocked;
         st.trainingUnlocked = true;
         st.lap++;
-        if (!st.roundsDone.includes(st.round)) st.roundsDone.push(st.round);
-        // ラウンド2をまだそろえていなければ、ラウンド2へ自動で進む。そろえたことがあれば選ぶ画面
-        if (!st.roundsDone.includes(1)) { nextRound = 1; this.startRound(1); }
-        else st.roundPick = true;
+        const first = !st.roundsDone.includes(st.round);
+        if (first) st.roundsDone.push(st.round);
+        // ラウンド1を初めてそろえたとき：ラウンド1の景品をリセットして、ラウンド2へ自動で進む
+        //   （このあとは、ラウンド1と2の両方で景品を集められる。ステージの画面でラウンドを選べる）
+        if (first && st.round === 0 && ROUNDS.length > 1) {
+          st.box = {}; st.completed = []; st.prizes = {};
+          nextRound = 1; switchRound(1);
+        }
       }
       save();
       return { isNew: had === 0, points, completedCat, allComplete, trainingNew, nextRound };

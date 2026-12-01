@@ -8,7 +8,7 @@ import { ITEMS, PACK_CARDS, CARD_IMG, iconTag } from '../game/items.js';
 // canUseReady()：①を押す前か（プレイ中に使えないアイテムの判定）
 // onUseItem(id, arg)：アイテムを使う（ゲーム側で処理）。戻り値 { ok, msg, alert }（alert は小さな画面で出すお知らせ）
 // sfx(name, arg)：効果音を鳴らす
-export function createScreens({ progress, onPickStage, canUseReady, onUseItem, sfx = () => {} }) {
+export function createScreens({ progress, onPickStage, onPickRound, canUseReady, onUseItem, sfx = () => {} }) {
   const root = document.getElementById('modal');
 
   function open(html) {
@@ -52,23 +52,27 @@ export function createScreens({ progress, onPickStage, canUseReady, onUseItem, s
   // 上のタブで「景品」と「アイテム」を切り替える
   let boxMode = 'prize';
   let boxTab = 0;
-  let boxTabsScroll = 0;   // カテゴリーのタブの横のスクロール位置（タブを押して作り直しても保つ）
+  let boxTabsScroll = 0;
+  let boxView = 0;   // マイボックスで見ているラウンド（開くたびに今のラウンド）   // カテゴリーのタブの横のスクロール位置（タブを押して作り直しても保つ）
   function showBox() {
     if (boxMode === 'item') { showItems(); return; }
-    const cat = CATEGORIES[boxTab];
-    const have = cat.items.filter(it => progress.count(it.id) > 0).length;
+    const cats = ROUNDS[boxView] || CATEGORIES;
+    const count = id => progress.countIn(boxView, id);
+    if (boxTab >= cats.length) boxTab = 0;
+    const cat = cats[boxTab];
+    const have = cat.items.filter(it => count(it.id) > 0).length;
     const done = have === cat.items.length;
     open(`
       ${boxHead()}
-      <div class="m-tabs">${CATEGORIES.map((c, i) => {
-        const h = c.items.filter(it => progress.count(it.id) > 0).length;
+      <div class="m-tabs">${cats.map((c, i) => {
+        const h = c.items.filter(it => count(it.id) > 0).length;
         return `<button data-tab="${i}" class="${i === boxTab ? 'on' : ''}" style="--cat:${c.color}">${c.name}<small>${h}/9</small></button>`;
       }).join('')}</div>
       <div class="m-cat" style="--cat:${cat.color}">
         <div class="m-cat-title">${cat.name}　${have}/9 ${done ? '<span class="m-done">コンプリート！</span>' : ''}</div>
         <div class="m-bar"><i style="width:${have / 9 * 100}%"></i></div>
         <div class="m-grid">${cat.items.map(it => {
-          const n = progress.count(it.id);   // 未獲得（0）は画像を出さず、名前も「？？？」で伏せる
+          const n = count(it.id);   // 未獲得（0）は画像を出さず、名前も「？？？」で伏せる
           return `<div class="m-cell ${n ? 'got' : ''}" data-item="${it.id}">
             <div class="m-star">${stars(it.rarity)}</div>
             <div class="m-pic"></div>
@@ -88,7 +92,7 @@ export function createScreens({ progress, onPickStage, canUseReady, onUseItem, s
     }));
     root.querySelectorAll('.m-cell').forEach(cell => {
       const it = cat.items.find(x => x.id === cell.dataset.item);
-      if (progress.count(it.id) > 0) cell.querySelector('.m-pic').appendChild(prizeCanvas(it, 64));
+      if (count(it.id) > 0) cell.querySelector('.m-pic').appendChild(prizeCanvas(it, 64));
     });
   }
 
@@ -96,9 +100,12 @@ export function createScreens({ progress, onPickStage, canUseReady, onUseItem, s
     return `
       <div class="m-head">
         <b>マイボックス</b>
-        <span class="m-round">ラウンド${ROUND + 1}</span>
-        <span class="m-pt">ポイント <b>${progress.points}</b>pt</span>
         <button class="m-x" data-close>×</button>
+      </div>
+      <div class="m-head2">
+        ${boxMode === 'prize' ? `<div class="m-rtabs">${ROUNDS.map((_, r) =>
+          `<button data-view="${r}" class="${r === boxView ? 'on' : ''}" ${progress.canPlayRound(r) ? '' : 'disabled'}>ラウンド${r + 1}</button>`).join('')}</div>` : ''}
+        <span class="m-pt">ポイント <b>${progress.points}</b>pt</span>
       </div>
       <div class="m-mode">
         <button data-mode="prize" class="${boxMode === 'prize' ? 'on' : ''}">景品</button>
@@ -107,6 +114,10 @@ export function createScreens({ progress, onPickStage, canUseReady, onUseItem, s
   }
   function bindBoxMode() {
     root.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { boxMode = b.dataset.mode; showBox(); }));
+    // ラウンドのボタン：そのラウンドで集めた景品を見る（遊んでいるラウンドは変わらない）
+    root.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+      boxView = Number(b.dataset.view); boxTab = 0; boxTabsScroll = 0; showBox();
+    }));
   }
 
   // ---- マイボックス：アイテム ----
@@ -230,11 +241,20 @@ export function createScreens({ progress, onPickStage, canUseReady, onUseItem, s
     const list = un.slice(-300).reverse();   // 多すぎるときは新しい方から300個
     open(`
       <div class="m-head"><b>ステージ</b><button class="m-x" data-close>×</button></div>
+      <div class="m-rsel"><span>ラウンド選択</span>${ROUNDS.map((_, r) =>
+        `<button data-pick-round="${r}" class="${r === progress.round ? 'on' : ''}" ${progress.canPlayRound(r) ? '' : 'disabled'}>${r + 1}</button>`).join('')}</div>
       <div class="m-sum">クリア ${progress.clearedCount()} ／ いちばん先 STAGE ${progress.frontier + 1}</div>
       <button class="big m-front" data-stage="${progress.frontier}">いちばん先（STAGE ${progress.frontier + 1}）へ</button>
       <div class="m-sub">未クリアのステージ（${un.length}）${un.length > list.length ? `　新しい方から${list.length}個を表示` : ''}</div>
       <div class="m-stages">${list.length ? list.map(i => `<button data-stage="${i}" class="${i === progress.stage ? 'on' : ''}">STAGE ${i + 1}</button>`).join('') : '<div class="m-empty">ありません</div>'}</div>`);
     root.querySelectorAll('[data-stage]').forEach(b => b.addEventListener('click', () => { close(); onPickStage(Number(b.dataset.stage)); }));
+    // ラウンドを切り替える：そのラウンドの、前に遊んでいたステージから続ける。画面はそのラウンドのステージに作り直す
+    root.querySelectorAll('[data-pick-round]').forEach(b => b.addEventListener('click', () => {
+      const r = Number(b.dataset.pickRound);
+      if (r === progress.round) return;
+      if (onPickRound) onPickRound(r);
+      showStages();
+    }));
   }
 
   // ---- 広告（仮）----
@@ -325,5 +345,5 @@ export function createScreens({ progress, onPickStage, canUseReady, onUseItem, s
     }));
   }
 
-  return { showBox, showShop, showStages, showAd, showNoCredit, showRoundPick, showSettings, close, prizeCanvas, get isOpen() { return !root.hidden; } };
+  return { showBox: () => { boxView = progress.round; showBox(); }, showShop, showStages, showAd, showNoCredit, showRoundPick, showSettings, close, prizeCanvas, get isOpen() { return !root.hidden; } };
 }

@@ -358,6 +358,8 @@ async function boot() {
   const view = sceneMod.createScene(THREE, document.getElementById('view'));
   const screens = screensMod.createScreens({
     progress, onPickStage: i => goStage(i),
+    // ラウンドを切り替える（ステージの画面）：そのラウンドの、前に遊んでいたステージから
+    onPickRound: r => { progress.switchRound(r); debug.setBase(stageBase()); restart(false); updatePrizeBadge(); },
     canUseReady: () => canUseItems(),
     onUseItem: (id, arg) => useItem(id, arg),
     sfx: (name, arg) => sound.sfx(name, arg)
@@ -726,6 +728,7 @@ async function boot() {
 
   let round = null;
   window.__round = () => round;   // 試験：確認用
+  window.__progress = () => progress;   // 試験：確認用
   let acc = 0;
   let last = performance.now();
 
@@ -922,7 +925,7 @@ async function boot() {
         <div><b>${w.item.name}</b> <span class="stars">${'★'.repeat(w.item.rarity)}</span><br>
         ${w.isNew ? '<span class="res-new">NEW！ マイボックスに入りました</span>' : `ダブり：<b>＋${w.points}pt</b>`}
         ${w.completedCat ? `<br><span class="res-new">${w.completedCat.name} コンプリート！ カードパック＋1</span>` : ''}
-        ${w.allComplete ? `<br><span class="res-new">全コンプリート！${w.trainingNew ? ' 特訓モードが開放されました（右上の「特訓」）。' : ''}${w.nextRound != null ? `ラウンド${w.nextRound + 1}に進みます` : '次のラウンドの景品を選べます'}</span>` : ''}</div>
+        ${w.allComplete ? `<br><span class="res-new">全コンプリート！${w.trainingNew ? ' 特訓モードが開放されました（右上の「特訓」）。' : ''}${w.nextRound != null ? `ラウンド${w.nextRound + 1}に進みます` : ''}</span>` : ''}</div>
       </div>`;
     const refundRow = refunded ? '<div class="res-row res-new">🔁 リトライ券：クレジットが1戻りました</div>' : '';
     resultEl.innerHTML = `
@@ -953,9 +956,15 @@ async function boot() {
         kind: 'grand', theme, label: 'ALL CATEGORIES', title: 'COMPLETE', sub: '全コンプリート おめでとう！',
         rewards,
         note: w.nextRound != null
-          ? `ラウンド${w.nextRound + 1}に進みます（ポイント・アイテムはそのまま）`
-          : '次のラウンドの景品を選べます（ポイント・アイテムはそのまま）',
-        onClose: () => { showTrainingButton(); if (progress.roundPickPending) showRoundPick(); }
+          ? `<div class="cel-note-head">ラウンド${w.nextRound + 1}に進みます！</div>
+             <ul class="cel-note-list">
+               <li>ラウンド${w.nextRound}で集めた景品は、<br>いったんリセットされます。</li>
+               <li>これからは、ラウンド${w.nextRound}とラウンド${w.nextRound + 1}の<br>両方で景品を集められます。</li>
+               <li>カテゴリーをコンプリートするたびに、<br>カードパックがもらえます。</li>
+               <li>ラウンドは「ステージ」の画面で<br>切り替えられます。</li>
+             </ul>`
+          : 'ポイント・アイテムはそのまま',
+        onClose: () => { showTrainingButton(); }
       });
       return;
     }
@@ -1014,7 +1023,6 @@ async function boot() {
 
   restart(false);
   layoutControls();   // 試験
-  if (progress.roundPickPending) showRoundPick();   // 選ぶ前にアプリを閉じていたとき
   requestAnimationFrame(frame);
 }
 

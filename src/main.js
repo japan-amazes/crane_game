@@ -752,11 +752,12 @@ async function boot() {
     document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === camMode));
   }
   // 確認用ズーム：①を押す前だけ、筐体の画面を押している間、斜めからフック（口の向き）を見られる。離すと戻る
+  //   景品パネルを押したときは、景品パネルを正面からズームする（on＝'panel'）
   let peek = false;
   function setPeek(on) {
     if (peek === on) return;
     peek = on;
-    if (on) view.setView('zoom', 0.5); else applyCamera(0.5);
+    if (on) view.setView(on === 'panel' ? 'panel' : 'zoom', 0.5); else applyCamera(0.5);
   }
   function setCamMode(mode) {
     camMode = mode;
@@ -871,7 +872,7 @@ async function boot() {
   viewEl.addEventListener('pointerdown', e => {
     if (round.arm.phase !== PHASE.READY || !resultEl.hidden) return;
     try { viewEl.setPointerCapture(e.pointerId); } catch { /* 取れない環境 */ }
-    setPeek(true);
+    setPeek(view.hitPrizePanel(e.clientX, e.clientY) ? 'panel' : true);
   });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) viewEl.addEventListener(ev, () => setPeek(false));
   viewEl.addEventListener('contextmenu', e => e.preventDefault());

@@ -490,6 +490,13 @@ export function createScene(THREE, canvas) {
     //   距離は通常のアームの高さ（45cm）で決めて固定する（特訓でアームの高さを変えても、筐体の見え方は変わらない）
     const top = FRONT_ARM_HEIGHT + 2;
     const fitH = (height, fovDeg) => (height / 2) / Math.tan(fovDeg * Math.PI / 360);
+    // 景品パネルのズーム：パネルを正面から見る。「未獲得!!」のシール（左上にはみ出す）も入る大きさで、プレイ画面いっぱいに
+    if (name === 'panel' && prizePanel) {
+      const c = prizePanel.position;
+      const look = new THREE.Vector3(c.x - 1.4, c.y + 1.6, c.z);   // シールのぶん左上へずらした、パネルの真ん中
+      const d = Math.max(fit(40, 40), fitH(36, 40));
+      return { fov: 40, pos: look.clone().add(new THREE.Vector3(0, 0, d)), look, offY: 0.5 - playCenter() };
+    }
     if (name === 'zoom') {
       const d = Math.max(16, fit(11, 40));
       return {
@@ -971,8 +978,20 @@ export function createScene(THREE, canvas) {
     prizePanel.position.z = -10 - 3.5;   // 決まった位置（移動範囲を変えても動かない）
   }
 
+  // 画面の点（clientX, clientY）が景品パネル（シールを含む）の上か
+  const raycaster = new THREE.Raycaster();
+  function hitPrizePanel(cx, cy) {
+    if (!prizePanel) return false;
+    const r = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const targets = [prizePanel.userData.face];
+    if (prizePanel.userData.badge.visible) targets.push(prizePanel.userData.badge);
+    return raycaster.intersectObjects(targets, false).length > 0;
+  }
+
   return {
-    setExterior2D, projectFull,
+    setExterior2D, projectFull, hitPrizePanel,
     consoleRect,   // 試験：操作ボタンを置く場所
     setControlsReserve,
     poseInfo: (dist, name = 'front') => { const saved = camDistance; camDistance = dist; const p = viewPose(name); camDistance = saved; const L = layoutFull();

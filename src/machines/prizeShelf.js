@@ -9,7 +9,7 @@ import { GROUP, groups, quatAxisAngle, rotateVec } from '../physics/world.js';
 
 // 置き場所と大きさ（cm）。side を掛けて左右を反転する
 export const SHELF = {
-  boardX: 2,                 // 板の中心（真ん中から寄せる量）
+  boardX: -5.5,              // 板の中心（真ん中から寄せる量。マイナス＝景品台から離す。板の景品台と反対側のふちから横の壁までが、前の半分の 7.5cm）
   netX: 13.5,                // 網の中心
   netW: 6, netD: 9,          // 網の幅（左右）・奥行き
   netT: 0.4,                 // 網の厚み
@@ -94,7 +94,7 @@ export function createPrizeShelf(RAPIER, world, preset, machine, side) {
     const sag = d < L ? Math.sqrt(Math.max(0, L * L - d * d)) * 0.5 : 0;
     const pt = u => ({
       x: A.x + (B.x - A.x) * u,
-      y: A.y + (B.y - A.y) * u - sag * 4 * u * (1 - u),
+      y: Math.max(S.linkW / 2, A.y + (B.y - A.y) * u - sag * 4 * u * (1 - u)),   // たるんだところは床（y = 0）の上に寝かせる（床にもぐらない）
       z: A.z + (B.z - A.z) * u
     });
     // 板の上にあるところは、板の上面より下にもぐらないようにする（板の上を這って、ふちで垂れ下がる）

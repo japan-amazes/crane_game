@@ -10,6 +10,7 @@ import { createChain, createChainDynamics } from './physics/chain.js';
 import { createRing, ringAxis } from './physics/ring.js';
 import { createHookMachine } from './machines/hook.js';
 import { createPrizeShelf, shelfHole, SHELF } from './machines/prizeShelf.js';
+import { ROUND } from './game/prizes.js';   // 今遊んでいるラウンド（板の位置をラウンドごとに変える）
 import { applyChainRatio } from './game/chainRange.js';
 import { celebrate } from './ui/celebrate.js';
 import { startTitleMusic } from './audio/titleMusic.js';
@@ -51,7 +52,8 @@ export function buildRound(RAPIER, preset) {
   //   実機と同じく、リングの初期位置が取り出し口（床の穴）の真上になる
   const side = preset.field.startSide === 'right' ? 1 : -1;
   preset = JSON.parse(JSON.stringify(preset));
-  preset.board.posX = SHELF.boardX * side;
+  const bx = SHELF.boardXByRound ? SHELF.boardXByRound[Math.min(ROUND, SHELF.boardXByRound.length - 1)] : SHELF.boardX;
+  preset.board.posX = bx * side;
   const world = createWorld(RAPIER);
   const table = createTable(RAPIER, world, preset, shelfHole(side));
   const machine = createHookMachine(RAPIER, world, preset);

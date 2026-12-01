@@ -10,6 +10,7 @@ import { GROUP, groups, quatAxisAngle, rotateVec } from '../physics/world.js';
 // 置き場所と大きさ（cm）。side を掛けて左右を反転する
 export const SHELF = {
   boardX: -5.5,              // 板の中心（真ん中から寄せる量。マイナス＝景品台から離す。板の景品台と反対側のふちから横の壁までが、前の半分の 7.5cm）
+  boardXByRound: [-1.75, -5.5],   // ラウンドごとの boardX（ラウンド1＝前の +2 と今の −5.5 の中間。ラウンドがこの数より多いときは最後の値）
   netX: 13.5,                // 網の中心
   netW: 6, netD: 9,          // 網の幅（左右）・奥行き
   netT: 0.4,                 // 網の厚み

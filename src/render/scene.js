@@ -643,6 +643,49 @@ export function createScene(THREE, canvas) {
   // alpha：1つ前の物理状態(0)〜最新の物理状態(1)の間のどこを描くか
   // 画面の更新と物理の刻みがずれても、動きがカクつかないように間を補って描く
   const tmpP = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+  // ---- ガイドライン（アイテム）：アーム本体の中心の真下を通る、赤いレーザーの光線 ----
+  //   高さは板の上面より少し上（AIM.lift）。筐体の内側（x −20〜20、z −14.6〜15.5）の端から端まで1本で通す
+  //   縦（手前〜奥）：①を押している間はアームと一緒に横へ動き、①を離して止まった位置で止まる
+  //   横（左〜右）：①を離したあと出る。②でアームが奥へ動く間、一緒に動く
+  //   見た目：細い明るい芯＋まわりにぼんやり光る赤いにじみ（加算合成）
+  const AIM = { core: 0.1, glow: 0.9, lift: 0.3, x0: -20, x1: 20, z0: -14.6, z1: 15.5 };
+  const glowTex = (() => {   // 横方向に、真ん中が明るく端へ消えていく帯
+    const c = document.createElement('canvas'); c.width = 64; c.height = 4;
+    const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 64, 0);
+    gr.addColorStop(0, 'rgba(255,0,0,0)'); gr.addColorStop(0.35, 'rgba(255,30,30,0.35)');
+    gr.addColorStop(0.5, 'rgba(255,60,60,0.9)'); gr.addColorStop(0.65, 'rgba(255,30,30,0.35)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 4);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  // 芯は普通の重ね方（白い板の上でも赤く見えるように。加算だと白に消える）
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xff2020, toneMapped: false, depthWrite: false });
+  const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffffff, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);   // 寝かせた 1×1 の板（テクスチャの横＝x）
+  function makeBeam(along) {   // along：'z'＝縦（手前〜奥） / 'x'＝横
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(flat, coreMat), glow = new THREE.Mesh(flat, glowMat);
+    const len = along === 'z' ? AIM.z1 - AIM.z0 : AIM.x1 - AIM.x0;
+    if (along === 'z') { core.scale.set(AIM.core, 1, len); glow.scale.set(AIM.glow, 1, len); }
+    else { core.scale.set(len, 1, AIM.core); glow.scale.set(AIM.glow, 1, len); glow.rotation.y = Math.PI / 2; }
+    core.renderOrder = 3; glow.renderOrder = 3;
+    g.add(glow, core); g.visible = false; scene.add(g);
+    return g;
+  }
+  const beamV = makeBeam('z'), beamH = makeBeam('x');
+  beamV.position.z = (AIM.z0 + AIM.z1) / 2; beamH.position.x = (AIM.x0 + AIM.x1) / 2;
+  let aimOnV = false, aimOnH = false, aimX = 0;
+  function setAimLines(v, h) { aimOnV = v; aimOnH = h; }
+  function updateAim(armGroup) {
+    const a = armGroup ? armGroup.position : round.arm.pos;
+    const ph = round.arm.phase;
+    if (ph === 'moveX' || ph === 'stopX' || !aimOnV) aimX = a.x;   // ①を離して止まった位置で、縦のラインを止める
+    const bt = tracked.find(t => t.body === round.machine.board);
+    const y = (bt ? bt.group.position.y : 0) + round.preset.board.height / 2 + AIM.lift;   // 板の上面より少し上
+    beamV.visible = aimOnV; beamH.visible = aimOnH;
+    beamV.position.set(aimX, y, beamV.position.z);
+    beamH.position.set(beamH.position.x, y, a.z);
+  }
+
   function render(alpha = 1) {
     resize();
     updateTween();
@@ -657,6 +700,7 @@ export function createScene(THREE, canvas) {
       if (round && t.body === round.ring.body) ringGroup = t.group;
     }
     updateGantry(armGroup);
+    if (round) updateAim(armGroup);
     if (round) {
       guide.visible = showGuide;
       const a = armGroup ? armGroup.position : round.arm.pos;
@@ -1005,6 +1049,6 @@ export function createScene(THREE, canvas) {
     setView,
     setDistance,
     render,
-    setGuide(on) { showGuide = on; }
+    setGuide(on) { showGuide = on; }, setAimLines,
   };
 }

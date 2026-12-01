@@ -23,20 +23,25 @@ export const ITEMS = [
   { id: 'regenMax', name: '回復上限アップ', card: ['回復上限', 'アップ'], icon: '🔋', price: 50, when: 'any', boost: true,
     desc: '24時間、時間で回復するクレジットの上限が10→15になります' },
   { id: 'regenFast', name: '回復の速さアップ', card: ['回復の速さ', 'アップ'], icon: '⚡', price: 50, when: 'any', boost: true,
-    desc: '24時間、クレジットの回復が6分→4分ごとになります' }
+    desc: '24時間、クレジットの回復が6分→4分ごとになります' },
+  // boostMs：効く時間（なければ BOOST_MS）。packPrice：カードパックでの出やすさを、この値段のアイテムと同じにする
+  { id: 'guideLine', name: 'ガイドライン', card: ['ガイドライン'], icon: '📏', price: 5, packPrice: 10, when: 'any', boost: true,
+    boostMs: 10 * 60 * 1000,
+    desc: '10分間、①を押している間はアームの真下に縦の赤いライン、①を離すと横の赤いラインが出て、フックを狙いやすくなります' }
 ];
 
 // アイコンの画像（assets/items/icon_<id>.webp）
-for (const it of ITEMS) it.img = `./assets/items/icon_${it.id}.webp`;
+for (const it of ITEMS) if (!it.noImg) it.img = `./assets/items/icon_${it.id}.webp`;   // noImg：画像がまだない（絵文字で出す）
 export const CARD_IMG = { front: './assets/items/card_front.webp', back: './assets/items/card_back.webp', pack: './assets/items/card_pack.webp' };
-export const iconTag = (it, cls = '') => `<img class="it-img ${cls}" src="${it.img}" alt="">`;
+export const iconTag = (it, cls = '') => it.img ? `<img class="it-img ${cls}" src="${it.img}" alt="">`
+  : `<span class="it-img it-emoji ${cls}">${it.icon}</span>`;
 
 export function findItemDef(id) { return ITEMS.find(it => it.id === id); }
 
 // カードパック：1パック3枚。安いアイテムほど出やすい（出やすさ＝値段に反比例）
 export const PACK_CARDS = 3;
 export function drawCard(rand = Math.random) {
-  const w = ITEMS.map(it => 1 / it.price);
+  const w = ITEMS.map(it => 1 / (it.packPrice || it.price));
   let r = rand() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < ITEMS.length; i++) { r -= w[i]; if (r <= 0) return ITEMS[i]; }
   return ITEMS[ITEMS.length - 1];

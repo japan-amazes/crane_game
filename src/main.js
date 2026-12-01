@@ -550,7 +550,7 @@ async function boot() {
     if (progress.retryArmed) out.push(itemsMod.iconTag(itemsMod.findItemDef('retry'), 'it-hud'));
     for (const it of itemsMod.ITEMS.filter(x => x.boost)) {
       const r = progress.boostRemain(it.id);
-      if (r > 0) out.push(`${itemsMod.iconTag(it, 'it-hud')}${Math.ceil(r / 3600000)}h`);
+      if (r > 0) out.push(`${itemsMod.iconTag(it, 'it-hud')}${r < 3600000 ? `${Math.ceil(r / 60000)}m` : `${Math.ceil(r / 3600000)}h`}`);   // 1時間より短いときは分
     }
     return out.length ? `<span class="hud-e">${out.join(' ')}</span>` : '';
   }
@@ -1017,6 +1017,14 @@ async function boot() {
       }
     }
     view.setGuide(debug.guide);
+    // ガイドライン（アイテム）：①を押している間は縦のライン、①を離したら横のラインも。リングが下がり始めたら消す
+    {
+      const ph = round.arm.phase;
+      const on = progress.boostRemain('guideLine') > 0 || window.__aimTest;
+      const aimV = on && [PHASE.MOVE_X, PHASE.STOP_X, PHASE.WAIT_Z, PHASE.MOVE_Z, PHASE.STOP_Z].includes(ph);
+      const aimH = aimV && ph !== PHASE.MOVE_X;
+      view.setAimLines(aimV, aimH);
+    }
     // 物理の刻みの途中を補って描く（停止後は最新の状態をそのまま描く）
     view.render(running ? acc / STEP : 1);
     requestAnimationFrame(frame);

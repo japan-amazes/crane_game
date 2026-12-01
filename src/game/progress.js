@@ -232,7 +232,7 @@ export function createProgress(stageTotal) {
       if (id === 'retry') st.retryArmed = true;
       if (def.boost) {
         refreshCredits();   // 切り替わる前の分の回復を済ませる
-        st.boosts[id] = Math.max(st.boosts[id] || 0, Date.now()) + BOOST_MS;   // 効いている間なら時間を延ばす
+        st.boosts[id] = Math.max(st.boosts[id] || 0, Date.now()) + (def.boostMs || BOOST_MS);   // 効いている間なら時間を延ばす
       }
       save();
       return true;

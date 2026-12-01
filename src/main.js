@@ -1017,12 +1017,13 @@ async function boot() {
       }
     }
     view.setGuide(debug.guide);
-    // ガイドライン（アイテム）：①を押している間は縦のライン、①を離したら横のラインも。リングが下がり始めたら消す
+    // ガイドライン（アイテム）：①が押せる状態・①を押している間は縦のライン、①を離したら横のラインも。
+    //   リングが下がり始めたら消して、初期位置に戻って①が押せる状態になったらまた出す
     {
       const ph = round.arm.phase;
       const on = progress.boostRemain('guideLine') > 0 || window.__aimTest;
-      const aimV = on && [PHASE.MOVE_X, PHASE.STOP_X, PHASE.WAIT_Z, PHASE.MOVE_Z, PHASE.STOP_Z].includes(ph);
-      const aimH = aimV && ph !== PHASE.MOVE_X;
+      const aimV = on && [PHASE.READY, PHASE.MOVE_X, PHASE.STOP_X, PHASE.WAIT_Z, PHASE.MOVE_Z, PHASE.STOP_Z].includes(ph);
+      const aimH = aimV && ph !== PHASE.MOVE_X && ph !== PHASE.READY;
       view.setAimLines(aimV, aimH);
     }
     // 物理の刻みの途中を補って描く（停止後は最新の状態をそのまま描く）

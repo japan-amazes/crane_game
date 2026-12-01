@@ -449,6 +449,7 @@ export function createScene(THREE, canvas) {
   function setRound(r) {
     clear();
     round = r;
+    aimBaseY = r.machine.board ? r.machine.board.translation().y : 0;
     setCabinet(r.preset.field);
     for (const v of r.visuals) {
       const group = new THREE.Group();
@@ -675,7 +676,7 @@ export function createScene(THREE, canvas) {
   }
   const beamV = makeBeam('z'), beamH = makeBeam('x');
   beamV.position.z = (AIM.z0 + AIM.z1) / 2; beamH.position.x = (AIM.x0 + AIM.x1) / 2;
-  let aimOnV = false, aimOnH = false, aimX = 0;
+  let aimOnV = false, aimOnH = false, aimX = 0, aimBaseY = 0;   // aimBaseY：最初に置かれた板の中心の高さ（setRound で覚える）
   function setAimLines(v, h) { aimOnV = v; aimOnH = h; }
   function setAimColor(th) {
     const c = AIM_COLOR[th === 'cute' ? 'cute' : 'other'];
@@ -684,9 +685,8 @@ export function createScene(THREE, canvas) {
   function updateAim(armGroup) {
     const a = armGroup ? armGroup.position : round.arm.pos;
     const ph = round.arm.phase;
-    if (ph === 'moveX' || ph === 'stopX' || !aimOnV) aimX = a.x;   // ①を離して止まった位置で、縦のラインを止める
-    const bt = tracked.find(t => t.body === round.machine.board);
-    const y = (bt ? bt.group.position.y : 0) + round.preset.board.height / 2 + AIM.lift;   // 板の上面より少し上
+    if (ph === 'ready' || ph === 'moveX' || ph === 'stopX' || !aimOnV) aimX = a.x;   // ①を離して止まった位置で、縦のラインを止める
+    const y = aimBaseY + round.preset.board.height / 2 + AIM.lift;   // 最初に置かれた板の上面より少し上（板が持ち上がっても動かない）
     beamV.visible = aimOnV; beamH.visible = aimOnH;
     beamV.position.set(aimX, y, beamV.position.z);
     beamH.position.set(beamH.position.x, y, a.z);

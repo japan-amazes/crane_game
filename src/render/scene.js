@@ -490,11 +490,10 @@ export function createScene(THREE, canvas) {
     //   距離は通常のアームの高さ（45cm）で決めて固定する（特訓でアームの高さを変えても、筐体の見え方は変わらない）
     const top = FRONT_ARM_HEIGHT + 2;
     const fitH = (height, fovDeg) => (height / 2) / Math.tan(fovDeg * Math.PI / 360);
-    // 景品パネルのズーム：パネルを正面から見る。「未獲得!!」のシール（左上にはみ出す）も入る大きさで、プレイ画面いっぱいに
+    // 景品パネルのズーム：パネルを正面から見る。パネル本体（横30cm）が画面幅いっぱい（「未獲得!!」のシールは左上が少し切れる）
     if (name === 'panel' && prizePanel) {
-      const c = prizePanel.position;
-      const look = new THREE.Vector3(c.x - 1.4, c.y + 1.6, c.z);   // シールのぶん左上へずらした、パネルの真ん中
-      const d = Math.max(fit(40, 40), fitH(36, 40));
+      const look = prizePanel.position.clone();   // パネルの真ん中
+      const d = Math.max(fit(30, 40), fitH(28, 40));
       return { fov: 40, pos: look.clone().add(new THREE.Vector3(0, 0, d)), look, offY: 0.5 - playCenter() };
     }
     if (name === 'zoom') {

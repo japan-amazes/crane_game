@@ -795,6 +795,7 @@ async function boot() {
   }
   // keepPrize：true＝同じ景品のまま作り直す（「最初から」・調整の適用）
   function restart(keepPrize = true) {
+    autoReturn = false;
     if (!keepPrize || !prize) newPrize();
     round = buildRound(RAPIER, debug.currentPreset());
     round.onPhase = onPhase;
@@ -813,6 +814,13 @@ async function boot() {
 
   // 「もう一度」：失敗なら続けて（初期位置へ戻る）、獲得なら次のステージへ（獲得時にもう進めてある）
   function again() {
+    if (autoReturn) {   // もう戻り始めている：「残念！」を閉じるだけ
+      autoReturn = false;
+      paid = false;
+      showResult(null);
+      setStatus();
+      return;
+    }
     if (round && round.result === 'win') {
       if (training) restart(true);   // 特訓モード：同じ設定・同じ景品でもう一度
       else goStage(progress.stage);
@@ -859,7 +867,18 @@ async function boot() {
     if (next === PHASE.ASCEND) sound.sfx('ascend');
     if (next === PHASE.DONE) sound.sfx(round.result === 'win' ? 'win' : 'lose');
     if (next === PHASE.DONE) showResult(round);
+    // はずれ：「残念！」を出したまま、アームを初期位置へ戻し始める（リングは揺れながら戻る）
+    //   板が持ち上がったまま・網が傾いたままのときは止めたまま（「もう一度」で台を元に戻す）
+    if (next === PHASE.DONE && round.result === 'lose' && !(round.machine.lifted() > 0.5 || round.shelf.thetaDeg > 1)) {
+      autoReturn = true;
+      zoomAt = null;
+      unzoomAt = null;
+      zoomed = false;
+      round.continueRound();
+      applyCamera(0.5);
+    }
   }
+  let autoReturn = false;   // はずれのあと、「残念！」を出したまま初期位置へ戻っている（「もう一度」は閉じるだけ）
 
   function setStatus() {
     const ph = round.arm.phase;
@@ -880,7 +899,7 @@ async function boot() {
       done: ''
     }[ph];
     status.textContent = '';   // 操作の説明（msg）は出さない（画面をすっきりさせるため）
-    btnX.disabled = !(ph === PHASE.READY || ph === PHASE.MOVE_X);
+    btnX.disabled = !(ph === PHASE.READY || ph === PHASE.MOVE_X) || !document.getElementById('result').hidden;   // 結果が出ている間は押せない
     btnZ.disabled = !(ph === PHASE.WAIT_Z || ph === PHASE.STOP_X || ph === PHASE.MOVE_Z);
     ticker.hidden = ph !== PHASE.READY;   // 下の帯は①を押す前だけ
     if (peek && ph !== PHASE.READY) setPeek(false);
@@ -905,6 +924,7 @@ async function boot() {
   document.getElementById('btnStages').addEventListener('click', () => screens.showStages());
   // ①：プレイ開始の押下ならクレジットを使う（足りなければ動かさない）
   function pressX(on) {
+    if (on && !resultEl.hidden) return false;   // 結果が出ている間は始めない（キーボードからも）
     if (on && round.arm.phase === PHASE.READY && !startPlay()) return false;
     round.arm.setInput('x', on);
     return true;

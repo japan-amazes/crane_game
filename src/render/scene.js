@@ -603,7 +603,7 @@ export function createScene(THREE, canvas) {
   // 真下ガイドの形（デフォルト・キュート）：リングの向きに合わせた細長い楕円
   //   リングを真上から見た形と同じ向き（リングの面の横の向きが長い方）。リングが寝ると丸に近づく
   //   クール：赤い十字。リングの面の向きの棒を長くして、向きだけ合わせる
-  const GUIDE_ELLIPSE = { long: 1.25, thin: 0.28 };   // 長い方（今の丸の何倍）／縦に立ったリングのときの細さ（長い方に対する割合）
+  const GUIDE_ELLIPSE = { long: 0.94, thin: 0.373 };   // 長い方（今の丸の何倍）／縦に立ったリングのときの細さ（長い方に対する割合）。長さは前の75%、太さは前と同じ
   const ringNormal = new THREE.Vector3();
   function shapeGuide(ringGroup) {
     if (!ringGroup) { guide.rotation.set(-Math.PI / 2, 0, 0); guide.scale.set(1, 1, 1); return; }

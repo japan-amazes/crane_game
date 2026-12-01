@@ -10,12 +10,17 @@
 export const BOOST_MS = 24 * 60 * 60 * 1000;   // 強化カードの効く時間（24時間）
 
 export const ITEMS = [
-  { id: 'credit10', name: 'クレジット＋10', card: ['クレジット', '＋10'], icon: '🪙', price: 20, when: 'any',
-    desc: 'クレジットが0のときに使うと、10増えます' },
+  // 並び順：交換所・マイボックス・使用中の表示で共通（必要ptの少ない順。同じptは前からの順）
+  // boostMs：効く時間（なければ BOOST_MS）。packPrice：カードパックでの出やすさを、この値段のアイテムと同じにする
+  { id: 'guideLine', name: 'ガイドライン', card: ['ガイドライン'], icon: '📏', price: 5, packPrice: 10, when: 'any', boost: true,
+    boostMs: 10 * 60 * 1000,
+    desc: '10分間、①を押している間はアームの真下に縦の赤いライン、①を離すと横の赤いラインが出て、フックを狙いやすくなります' },
   { id: 'skip', name: 'ステージスキップ券', card: ['ステージ', 'スキップ券'], icon: '⏭', price: 10, when: 'ready',
     desc: '今のステージを飛ばして、次のステージへ進みます（クリアにはなりません）' },
   { id: 'retry', name: 'リトライ券', card: ['リトライ券'], icon: '🔁', price: 10, when: 'ready',
     desc: '使っておくと、次にはずれたときにそのプレイのクレジットが戻ります（はずれるまで効きます）' },
+  { id: 'credit10', name: 'クレジット＋10', card: ['クレジット', '＋10'], icon: '🪙', price: 20, when: 'any',
+    desc: 'クレジットが0のときに使うと、10増えます' },
   { id: 'catPick', name: 'カテゴリー指定券', card: ['カテゴリー', '指定券'], icon: '🗂', price: 20, when: 'ready',
     desc: '今の景品を、選んだカテゴリーの景品に変えます（★の数は今のステージのまま）' },
   { id: 'newPick', name: '未所持確定券', card: ['未所持', '確定券'], icon: '🆕', price: 30, when: 'ready',
@@ -24,10 +29,6 @@ export const ITEMS = [
     desc: '24時間、時間で回復するクレジットの上限が10→15になります' },
   { id: 'regenFast', name: '回復の速さアップ', card: ['回復の速さ', 'アップ'], icon: '⚡', price: 50, when: 'any', boost: true,
     desc: '24時間、クレジットの回復が6分→4分ごとになります' },
-  // boostMs：効く時間（なければ BOOST_MS）。packPrice：カードパックでの出やすさを、この値段のアイテムと同じにする
-  { id: 'guideLine', name: 'ガイドライン', card: ['ガイドライン'], icon: '📏', price: 5, packPrice: 10, when: 'any', boost: true,
-    boostMs: 10 * 60 * 1000,
-    desc: '10分間、①を押している間はアームの真下に縦の赤いライン、①を離すと横の赤いラインが出て、フックを狙いやすくなります' }
 ];
 
 // アイコンの画像（assets/items/icon_<id>.webp）

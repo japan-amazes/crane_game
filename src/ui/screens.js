@@ -52,6 +52,7 @@ export function createScreens({ progress, onPickStage, canUseReady, onUseItem, s
   // 上のタブで「景品」と「アイテム」を切り替える
   let boxMode = 'prize';
   let boxTab = 0;
+  let boxTabsScroll = 0;   // カテゴリーのタブの横のスクロール位置（タブを押して作り直しても保つ）
   function showBox() {
     if (boxMode === 'item') { showItems(); return; }
     const cat = CATEGORIES[boxTab];
@@ -78,7 +79,13 @@ export function createScreens({ progress, onPickStage, canUseReady, onUseItem, s
         <div class="m-note">同じ景品をまた取ると、★の数だけポイントが貯まります（★1＝${DUP_POINTS[1]}pt … ★5＝${DUP_POINTS[5]}pt）。カテゴリーをコンプリートするとカードパックが1つもらえます</div>
       </div>`);
     bindBoxMode();
-    root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { boxTab = Number(b.dataset.tab); showBox(); }));
+    // タブを押して作り直しても、タブの横のスクロール位置をそのままにする（押した瞬間に左端へ戻らないように）
+    const tabs = root.querySelector('.m-tabs');
+    if (tabs) tabs.scrollLeft = boxTabsScroll;
+    root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+      boxTabsScroll = tabs ? tabs.scrollLeft : 0;
+      boxTab = Number(b.dataset.tab); showBox();
+    }));
     root.querySelectorAll('.m-cell').forEach(cell => {
       const it = cat.items.find(x => x.id === cell.dataset.item);
       if (progress.count(it.id) > 0) cell.querySelector('.m-pic').appendChild(prizeCanvas(it, 64));

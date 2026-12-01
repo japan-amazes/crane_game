@@ -197,14 +197,19 @@
   .m-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 18px; }
   .m-head .m-pt { margin-left: auto; font-size: 13px; color: var(--sub); }
   .m-head .m-pt b { color: var(--gold); font-size: 16px; }
-  .m-x { margin-left: auto; font-size: 18px; padding: 2px 12px; }
+  .m-x { margin-left: auto; font-size: 0; padding: 0; width: 40px; height: 40px; flex: none; border-radius: 50%; position: relative; }
+  /* ×：文字ではなく2本の線で描く（フォントによって上下・左右にずれないように、ボタンの真ん中に置く） */
+  .m-x::before, .m-x::after { content: ''; position: absolute; left: 50%; top: 50%; width: 16px; height: 3px; margin: -1.5px 0 0 -8px;
+    border-radius: 2px; background: currentColor; }
+  .m-x::before { transform: rotate(45deg); }
+  .m-x::after { transform: rotate(-45deg); }
   .m-pt + .m-x { margin-left: 0; }
   /* 横にだけスクロール（縦にはずれない）。下の余白はボタンの影が切れないため */
   .m-tabs { display: flex; gap: 4px; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; overscroll-behavior: contain;
     padding-bottom: 5px; margin-bottom: 5px; }
   .m-tabs button { flex: 0 0 auto; font-size: 12px; padding: 6px 10px; border-color: var(--cat); border-radius: 14px; }
   .m-tabs button small { display: block; font-size: 11px; }
-  .m-tabs button.on { background: var(--cat); color: #2a1040; }
+  .m-tabs button.on { background: var(--cat); color: #2a1040; text-shadow: none; }   /* 明るい背景に暗い文字なので、黒い影を付けない（文字がつぶれて見えるため） */
   .m-cat { border: 2px solid var(--cat); border-radius: 16px; padding: 10px; background: #ffffff10; }
   .m-cat-title { font-weight: 800; margin-bottom: 6px; }
   .m-done { color: var(--gold); }

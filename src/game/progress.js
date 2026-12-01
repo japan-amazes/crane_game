@@ -66,6 +66,12 @@ export function createProgress(stageTotal) {
   st.round = Math.min(Math.max(0, st.round), ROUNDS.length - 1);
   if (!Array.isArray(st.roundsDone)) st.roundsDone = [];
   if (!st.rounds || typeof st.rounds !== 'object') st.rounds = {};
+  // 1回だけ：古いプログラムが混ざって、ガイドラインが24時間になってしまった分を、今から10分に直す
+  if (!st.fixGuide1) {
+    const g = st.boosts && st.boosts.guideLine, max = Date.now() + 10 * 60 * 1000;
+    if (g && g > max) st.boosts.guideLine = max;
+    st.fixGuide1 = true;
+  }
   st.roundPick = false;   // ラウンドを選ぶ画面はなくした（ステージの画面で選ぶ）
   setRound(st.round);
   // ラウンドごとの記録（ステージの進み具合・景品）を入れ替える

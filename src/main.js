@@ -1041,7 +1041,7 @@ async function boot() {
     //   リングが下がり始めたら消して、初期位置に戻って①が押せる状態になったらまた出す
     {
       const ph = round.arm.phase;
-      const on = progress.boostRemain('guideLine') > 0 || window.__aimTest;
+      const on = effectList().some(e => e.it.id === 'guideLine') || window.__aimTest;   // 使用中の表示と同じ判定（片方だけ出ないように）
       const aimV = on && [PHASE.READY, PHASE.MOVE_X, PHASE.STOP_X, PHASE.WAIT_Z, PHASE.MOVE_Z, PHASE.STOP_Z].includes(ph);
       const aimH = aimV && ph !== PHASE.MOVE_X && ph !== PHASE.READY;
       view.setAimLines(aimV, aimH);

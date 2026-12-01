@@ -682,6 +682,7 @@
   document.addEventListener('focusout', () => setTimeout(resetZoom, 100));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(resetZoom, 200));
 </script>
-<script type="module" src="./src/main.js"></script>
+<!-- ?v=：直すたびに番号を変えて、iPhone が古いプログラムを使い続けないようにする -->
+<script type="module" src="./src/main.js?v=20261202a"></script>
 </body>
 </html>

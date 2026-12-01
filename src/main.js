@@ -542,17 +542,37 @@ async function boot() {
     hud.innerHTML = `
       ${training ? '<span class="hud-c">特訓モード：クレジット不要</span>' : `<span class="hud-c">クレジット <b>${unl ? '∞' : progress.credits}</b>${regenText(unl)}</span>`}
       <span class="hud-p"><b>${progress.points}</b>pt</span>
-      ${effectChips()}`;
+`;
+    showEffects();
   }
-  // 使用中のアイテム（リトライ券・強化）を小さく表示
-  function effectChips() {
+  // 使用中のアイテム（時間制限のある強化・リトライ券）：①②と下のボタンの間に、アイコンと残り時間を並べる
+  //   普通は2列。高さが足りない画面では、詰めた1列（小さいアイコン＋短い残り時間）に切り替える
+  const effectsEl = document.getElementById('effects');
+  function effectList() {
     const out = [];
-    if (progress.retryArmed) out.push(itemsMod.iconTag(itemsMod.findItemDef('retry'), 'it-hud'));
     for (const it of itemsMod.ITEMS.filter(x => x.boost)) {
       const r = progress.boostRemain(it.id);
-      if (r > 0) out.push(`${itemsMod.iconTag(it, 'it-hud')}${r < 3600000 ? `${Math.ceil(r / 60000)}m` : `${Math.ceil(r / 3600000)}h`}`);   // 1時間より短いときは分
+      if (r > 0) out.push({ it, r });
     }
-    return out.length ? `<span class="hud-e">${out.join(' ')}</span>` : '';
+    if (progress.retryArmed) out.push({ it: itemsMod.findItemDef('retry'), r: null });
+    return out;
+  }
+  function remainText(r, compact) {
+    if (r == null) return compact ? 'はずれまで' : '次のはずれまで';
+    const s = Math.ceil(r / 1000);
+    if (s < 3600) { const t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; return compact ? t : `あと ${t}`; }
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return compact ? `${h}h` : `あと ${h}時間${m}分`;
+  }
+  function showEffects() {
+    const list = effectList();
+    const html = c => list.map(e => `<span class="ef">${itemsMod.iconTag(e.it)}<span>${remainText(e.r, c)}</span></span>`).join('');
+    effectsEl.classList.remove('compact');
+    effectsEl.innerHTML = html(false);
+    if (list.length && effectsEl.scrollHeight > effectsEl.clientHeight + 1) {   // 入りきらない
+      effectsEl.classList.add('compact');
+      effectsEl.innerHTML = html(true);
+    }
   }
 
   // ---- アイテムを使う（マイボックスから）----

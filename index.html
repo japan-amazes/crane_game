@@ -327,7 +327,8 @@
   .pk-front { background: url(./assets/items/card_front.webp) center / 100% 100% no-repeat; color: #6b3500; transform: rotateY(180deg); }
   .pk-front .pk-ic { position: absolute; left: 22%; top: 20%; width: 56%; height: 40%; }
   .pk-front b { position: absolute; left: 12%; right: 12%; top: 70%; height: 16%; display: flex; align-items: center; justify-content: center;
-    font-size: 11px; line-height: 1.2; white-space: normal; text-align: center; }
+    font-size: 11px; line-height: 1.2; white-space: normal; text-align: center;
+    font-weight: 700; text-shadow: none; }   /* ボタン用の黒い影を付けない（茶色の文字が黒く太って見えるので）。太さも一段細く */
   .pk-card.flip .pk-back { transform: rotateY(180deg); }
   .pk-card.flip .pk-front { transform: rotateY(360deg); }
   .pk-ok { width: 100%; }
@@ -689,31 +690,31 @@
 <script type="importmap">
 {
   "imports": {
-    "./src/audio/sound.js": "./src/audio/sound.js?v=20261202f",
-    "./src/audio/titleMusic.js": "./src/audio/titleMusic.js?v=20261202f",
-    "./src/game/chainRange.js": "./src/game/chainRange.js?v=20261202f",
-    "./src/game/items.js": "./src/game/items.js?v=20261202f",
-    "./src/game/prizeArt.js": "./src/game/prizeArt.js?v=20261202f",
-    "./src/game/prizes.js": "./src/game/prizes.js?v=20261202f",
-    "./src/game/progress.js": "./src/game/progress.js?v=20261202f",
-    "./src/machines/hook.js": "./src/machines/hook.js?v=20261202f",
-    "./src/machines/prizeShelf.js": "./src/machines/prizeShelf.js?v=20261202f",
-    "./src/physics/arm.js": "./src/physics/arm.js?v=20261202f",
-    "./src/physics/chain.js": "./src/physics/chain.js?v=20261202f",
-    "./src/physics/ring.js": "./src/physics/ring.js?v=20261202f",
-    "./src/physics/world.js": "./src/physics/world.js?v=20261202f",
-    "./src/render/cabinet.js": "./src/render/cabinet.js?v=20261202f",
-    "./src/render/royalGold.js": "./src/render/royalGold.js?v=20261202f",
-    "./src/render/royalStudy/mountRoyalStudy.js": "./src/render/royalStudy/mountRoyalStudy.js?v=20261202f",
-    "./src/render/royalStudy/royalExterior.js": "./src/render/royalStudy/royalExterior.js?v=20261202f",
-    "./src/render/royalStudy/royalInteriorReview.js": "./src/render/royalStudy/royalInteriorReview.js?v=20261202f",
-    "./src/render/scene.js": "./src/render/scene.js?v=20261202f",
-    "./src/ui/celebrate.js": "./src/ui/celebrate.js?v=20261202f",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=20261202f",
-    "./src/ui/screens.js": "./src/ui/screens.js?v=20261202f"
+    "./src/audio/sound.js": "./src/audio/sound.js?v=20261202g",
+    "./src/audio/titleMusic.js": "./src/audio/titleMusic.js?v=20261202g",
+    "./src/game/chainRange.js": "./src/game/chainRange.js?v=20261202g",
+    "./src/game/items.js": "./src/game/items.js?v=20261202g",
+    "./src/game/prizeArt.js": "./src/game/prizeArt.js?v=20261202g",
+    "./src/game/prizes.js": "./src/game/prizes.js?v=20261202g",
+    "./src/game/progress.js": "./src/game/progress.js?v=20261202g",
+    "./src/machines/hook.js": "./src/machines/hook.js?v=20261202g",
+    "./src/machines/prizeShelf.js": "./src/machines/prizeShelf.js?v=20261202g",
+    "./src/physics/arm.js": "./src/physics/arm.js?v=20261202g",
+    "./src/physics/chain.js": "./src/physics/chain.js?v=20261202g",
+    "./src/physics/ring.js": "./src/physics/ring.js?v=20261202g",
+    "./src/physics/world.js": "./src/physics/world.js?v=20261202g",
+    "./src/render/cabinet.js": "./src/render/cabinet.js?v=20261202g",
+    "./src/render/royalGold.js": "./src/render/royalGold.js?v=20261202g",
+    "./src/render/royalStudy/mountRoyalStudy.js": "./src/render/royalStudy/mountRoyalStudy.js?v=20261202g",
+    "./src/render/royalStudy/royalExterior.js": "./src/render/royalStudy/royalExterior.js?v=20261202g",
+    "./src/render/royalStudy/royalInteriorReview.js": "./src/render/royalStudy/royalInteriorReview.js?v=20261202g",
+    "./src/render/scene.js": "./src/render/scene.js?v=20261202g",
+    "./src/ui/celebrate.js": "./src/ui/celebrate.js?v=20261202g",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=20261202g",
+    "./src/ui/screens.js": "./src/ui/screens.js?v=20261202g"
   }
 }
 </script>
-<script type="module" src="./src/main.js?v=20261202f"></script>
+<script type="module" src="./src/main.js?v=20261202g"></script>
 </body>
 </html>

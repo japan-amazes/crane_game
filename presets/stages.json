@@ -77,39 +77,39 @@
       "values": [
         {
           "ring.diameter": 4.8,
-          "ring.thickness": 0.9
+          "ring.thickness": 0.675
         },
         {
           "ring.diameter": 5.38,
-          "ring.thickness": 0.867
-        },
-        {
-          "ring.diameter": 5.96,
-          "ring.thickness": 0.833
-        },
-        {
-          "ring.diameter": 6.53,
-          "ring.thickness": 0.8
-        },
-        {
-          "ring.diameter": 7.11,
-          "ring.thickness": 0.767
-        },
-        {
-          "ring.diameter": 7.69,
-          "ring.thickness": 0.733
-        },
-        {
-          "ring.diameter": 8.27,
-          "ring.thickness": 0.7
-        },
-        {
-          "ring.diameter": 8.84,
           "ring.thickness": 0.667
         },
         {
-          "ring.diameter": 9.42,
+          "ring.diameter": 5.96,
+          "ring.thickness": 0.658
+        },
+        {
+          "ring.diameter": 6.53,
+          "ring.thickness": 0.65
+        },
+        {
+          "ring.diameter": 7.11,
+          "ring.thickness": 0.642
+        },
+        {
+          "ring.diameter": 7.69,
           "ring.thickness": 0.633
+        },
+        {
+          "ring.diameter": 8.27,
+          "ring.thickness": 0.625
+        },
+        {
+          "ring.diameter": 8.84,
+          "ring.thickness": 0.617
+        },
+        {
+          "ring.diameter": 9.42,
+          "ring.thickness": 0.608
         },
         {
           "ring.diameter": 10.0,

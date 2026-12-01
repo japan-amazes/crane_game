@@ -627,9 +627,15 @@ async function boot() {
   let camDistance = 0;   // 0＝全体、1＝中、2＝近い
   try { const v = Number(localStorage.getItem(CAMDIST_KEY)); if ([0, 1, 2].includes(v)) camDistance = v; } catch { /* 保存できない環境 */ }
   view.setDistance(camDistance);
+  // ステータス表示（STAGE・クレジット・ポイント）のオン・オフ。端末に保存する
+  const STATUS_KEY = 'crane.statusShow.v1';
+  let statusShow = true;
+  try { statusShow = localStorage.getItem(STATUS_KEY) !== '0'; } catch { /* 保存できない環境 */ }
+  function applyStatusShow() { document.body.classList.toggle('hide-status', !statusShow); }
+  applyStatusShow();
   function openSettings() {
     screens.showSettings({
-      theme, camDistance,
+      theme, camDistance, statusShow,
       bgm: sound.settings.bgm, sfx: sound.settings.sfx, bgmVol: sound.settings.bgmVol, sfxVol: sound.settings.sfxVol
     }, {
       theme: t => applyTheme(t, true),
@@ -637,6 +643,11 @@ async function boot() {
         camDistance = v;
         try { localStorage.setItem(CAMDIST_KEY, String(v)); } catch { /* 保存できない環境 */ }
         view.setDistance(v, 0.5);
+      },
+      statusShow: on => {
+        statusShow = on;
+        try { localStorage.setItem(STATUS_KEY, on ? '1' : '0'); } catch { /* 保存できない環境 */ }
+        applyStatusShow();
       },
       bgm: on => sound.setBgm(on),
       sfx: on => sound.setSfx(on),
@@ -840,7 +851,7 @@ async function boot() {
       returnX: '初期位置に戻っています…',
       done: ''
     }[ph];
-    status.textContent = msg;
+    status.textContent = '';   // 操作の説明（msg）は出さない（画面をすっきりさせるため）
     btnX.disabled = !(ph === PHASE.READY || ph === PHASE.MOVE_X);
     btnZ.disabled = !(ph === PHASE.WAIT_Z || ph === PHASE.STOP_X || ph === PHASE.MOVE_Z);
     ticker.hidden = ph !== PHASE.READY;   // 下の帯は①を押す前だけ

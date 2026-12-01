@@ -30,6 +30,10 @@ const titleDone = new Promise(ok => { titleDoneResolve = ok; });
   });
 }
 
+// 版の番号（index.html で main.js に付けた ?v=）。設定の画面に出す。設定ファイルの読み込みにも付けて、古いものを使わせない
+export const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || 'dev';
+window.__appVersion = APP_VERSION;
+
 // 開発中：特訓ボタンを常に表示し、テスト用の項目（クレジット無制限など）を出す。完成版では false にする
 const DEV_MODE = true;
 
@@ -275,8 +279,8 @@ async function boot() {
     import('./game/progress.js'),
     import('./ui/screens.js'),
     import('./game/items.js'),
-    fetch('./presets/hook-presets.json').then(r => r.json()),
-    fetch('./presets/stages.json').then(r => r.json())
+    fetch(`./presets/hook-presets.json?v=${APP_VERSION}`).then(r => r.json()),
+    fetch(`./presets/stages.json?v=${APP_VERSION}`).then(r => r.json())
   ]);
   await RAPIER.init();
 

@@ -201,6 +201,8 @@
   .m-alert-box p { margin: 0 0 16px; font-size: 14px; font-weight: 800; line-height: 1.6; color: #fff; text-wrap: balance; }
   .m-alert-box p span { display: inline-block; }   /* 句読点までのまとまりの途中では改行しない */
   .m-alert-box button { width: 100%; }
+  /* 設定の画面の一番下：版の番号 */
+  .set-ver { margin-top: 10px; text-align: right; font-size: 11px; opacity: 0.6; }
   /* 確認の [キャンセル][OK]：横に並べる */
   .m-confirm { display: flex; gap: 10px; }
   .m-confirm button { flex: 1; width: auto; }
@@ -682,7 +684,36 @@
   document.addEventListener('focusout', () => setTimeout(resetZoom, 100));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(resetZoom, 200));
 </script>
-<!-- ?v=：直すたびに番号を変えて、iPhone が古いプログラムを使い続けないようにする -->
-<script type="module" src="./src/main.js?v=20261202a"></script>
+<!-- ?v=：直すたびに番号を変えて、iPhone が古いプログラムを使い続けないようにする
+     読み込み先の一覧（import map）で、main.js から読み込むプログラムにも全部同じ番号を付ける（番号は全部まとめて書き換える） -->
+<script type="importmap">
+{
+  "imports": {
+    "./src/audio/sound.js": "./src/audio/sound.js?v=20261202b",
+    "./src/audio/titleMusic.js": "./src/audio/titleMusic.js?v=20261202b",
+    "./src/game/chainRange.js": "./src/game/chainRange.js?v=20261202b",
+    "./src/game/items.js": "./src/game/items.js?v=20261202b",
+    "./src/game/prizeArt.js": "./src/game/prizeArt.js?v=20261202b",
+    "./src/game/prizes.js": "./src/game/prizes.js?v=20261202b",
+    "./src/game/progress.js": "./src/game/progress.js?v=20261202b",
+    "./src/machines/hook.js": "./src/machines/hook.js?v=20261202b",
+    "./src/machines/prizeShelf.js": "./src/machines/prizeShelf.js?v=20261202b",
+    "./src/physics/arm.js": "./src/physics/arm.js?v=20261202b",
+    "./src/physics/chain.js": "./src/physics/chain.js?v=20261202b",
+    "./src/physics/ring.js": "./src/physics/ring.js?v=20261202b",
+    "./src/physics/world.js": "./src/physics/world.js?v=20261202b",
+    "./src/render/cabinet.js": "./src/render/cabinet.js?v=20261202b",
+    "./src/render/royalGold.js": "./src/render/royalGold.js?v=20261202b",
+    "./src/render/royalStudy/mountRoyalStudy.js": "./src/render/royalStudy/mountRoyalStudy.js?v=20261202b",
+    "./src/render/royalStudy/royalExterior.js": "./src/render/royalStudy/royalExterior.js?v=20261202b",
+    "./src/render/royalStudy/royalInteriorReview.js": "./src/render/royalStudy/royalInteriorReview.js?v=20261202b",
+    "./src/render/scene.js": "./src/render/scene.js?v=20261202b",
+    "./src/ui/celebrate.js": "./src/ui/celebrate.js?v=20261202b",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=20261202b",
+    "./src/ui/screens.js": "./src/ui/screens.js?v=20261202b"
+  }
+}
+</script>
+<script type="module" src="./src/main.js?v=20261202b"></script>
 </body>
 </html>

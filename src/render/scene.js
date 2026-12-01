@@ -677,7 +677,7 @@ export function createScene(THREE, canvas) {
   const beamV = makeBeam('z'), beamH = makeBeam('x');
   beamV.position.z = (AIM.z0 + AIM.z1) / 2; beamH.position.x = (AIM.x0 + AIM.x1) / 2;
   let aimOnV = false, aimOnH = false, aimX = 0, aimBaseY = 0;   // aimBaseY：最初に置かれた板の中心の高さ（setRound で覚える）
-  function setAimLines(v, h) { aimOnV = v; aimOnH = h; }
+  function setAimLines(v, h) { aimOnV = !!v; aimOnH = !!h; }   // 必ず true / false（Three.js は visible が false のときだけ隠すので、undefined だと出てしまう）
   function setAimColor(th) {
     const c = AIM_COLOR[th === 'cute' ? 'cute' : 'other'];
     coreMat.color.setHex(c.core); glowMat.color.setHex(c.glow);

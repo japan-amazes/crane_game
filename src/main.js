@@ -317,15 +317,16 @@ async function boot() {
     return p;
   }
   const debug = debugMod.createDebugPanel(document.getElementById('debug'), stageBase(), () => restart(true), heightInfo,
-    // 最初の状態に戻す（テスト用）：進み具合・特訓の「NEW」を消し、クレジット無制限をオフにして読み込み直す
-    //   テーマ・音のオンオフ・特訓の設定は残す
+    // 最初の状態に戻す（テスト用）：初めて遊ぶ人と同じ状態にして読み込み直す
+    //   遊びの記録だけでなく、設定（ステータス表示・カメラ・音・特訓の調整など）もすべて消して、初期の値に戻す
+    //   （「crane.」で始まる保存を全部消す。アプリ版では、アプリ専用の保存場所からも消える）
     () => {
       try {
-        localStorage.removeItem('crane.progress.v1');
-        localStorage.removeItem('crane.trainingSeen.v1');
-        localStorage.setItem('crane.debug.unlimited', '0');
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('crane.')) keys.push(k); }
+        for (const k of keys) localStorage.removeItem(k);
       } catch { /* 保存できない環境 */ }
-      location.reload();
+      setTimeout(() => location.reload(), 300);   // アプリ版：アプリ専用の保存場所から消し終わるのを少し待つ
     },
     { dev: DEV_MODE, onRetry: () => restart(true), stageName: () => `STAGE ${progress.stage + 1}`, isTraining: () => training, setTraining: on => { training = on; updatePrizeBadge(); if (round) { setStatus(); showStageLabel(); } },
       // 開発用：周回の切り替え（マイボックスは消さない）。フック・景品・板のすべりにくさをその周のものにして、今のステージをやり直す

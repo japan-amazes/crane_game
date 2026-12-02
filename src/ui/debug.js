@@ -178,7 +178,7 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
       const resetAll = el('button', 'dbg-reset-all');
       resetAll.textContent = '最初の状態に戻す（テスト用）';
       resetAll.addEventListener('click', () => {
-        if (!window.confirm('クレジット・ステージ・景品・ポイント・アイテムなどをすべて最初の状態に戻します。よろしいですか？')) return;
+        if (!window.confirm('クレジット・ステージ・景品・ポイント・アイテムなどの記録と、すべての設定を最初の状態に戻します。よろしいですか？')) return;
         onStageReset();
       });
       container.appendChild(resetAll);

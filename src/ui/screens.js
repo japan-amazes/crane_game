@@ -30,6 +30,11 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     el.querySelector('[data-ok]').addEventListener('click', () => el.remove());
   }
   const escapeHtml = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // お知らせ：文と [OK] だけの画面。OK で閉じて onOk を呼ぶ
+  function showNotice(text, onOk) {
+    open(`<div class="nt-text">${text}</div><button class="big nt-ok" data-ok>OK</button>`);
+    root.querySelector('[data-ok]').addEventListener('click', () => { close(); if (onOk) onOk(); });
+  }
   // ---- ミッション ----
   // 一覧：受け取り済み＝緑のチェック＋「達成」／達成・未受け取り＝金色に光る丸＋「受け取る」／まだ＝空の丸＋「未達成」
   //   onClaim(id)：受け取ったとき（main がクレジットの表示などを更新する）
@@ -449,5 +454,5 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     }));
   }
 
-  return { showBox: () => { boxView = progress.round; showBox(); }, showShop, showNameInput, showMissions, showMissionClear, showStages, showAd, showNoCredit, showRoundPick, showSettings, close, prizeCanvas, get isOpen() { return !root.hidden; } };
+  return { showBox: () => { boxView = progress.round; showBox(); }, showShop, showNameInput, showMissions, showMissionClear, showNotice, showStages, showAd, showNoCredit, showRoundPick, showSettings, close, prizeCanvas, get isOpen() { return !root.hidden; } };
 }

@@ -778,9 +778,13 @@ async function boot() {
     } else if (next === PHASE.DONE && tutStep >= 4) {   // 結果が出た
       tutStep = 7;
       await tutOverlay.say(TUT.camera, document.querySelector('#controls .views'));
-      progress.setTutorialDone();
-      tutorialActive = false;
-      tutStep = 0;
+      // 「チュートリアルを終了します」→ 閉じたら、ステージ1を最初の状態から作り直して実際のプレイを始める
+      screens.showNotice('チュートリアルを終了します', () => {
+        progress.setTutorialDone();
+        tutorialActive = false;
+        tutStep = 0;
+        restart(true);
+      });
     }
   }
 
@@ -952,6 +956,7 @@ async function boot() {
     if (next === PHASE.DONE) {
       refunded = !training && round.result !== 'win' && paid && !debug.unlimited && progress.refundRetry();
       if (training) lastWin = round.result === 'win' ? { training: true, item: prize } : null;   // 特訓モード：記録しない
+      else if (tutorialActive) lastWin = null;   // チュートリアル：景品・ポイント・ステージ・ミッションは記録しない
       else if (round.result === 'win') {
         const played = progress.stage;
         const got = progress.addPrize(prize.id);
@@ -967,13 +972,13 @@ async function boot() {
     if (next === PHASE.DESCEND) sound.sfx('descend');
     if (next === PHASE.ASCEND) sound.sfx('ascend');
     if (next === PHASE.DONE) sound.sfx(round.result === 'win' ? 'win' : 'lose');
-    if (next === PHASE.DONE) showResult(round);
+    if (next === PHASE.DONE && !tutorialActive) showResult(round);   // チュートリアル中は結果の画面を出さない
     if (next === PHASE.MOVE_X && playTheme == null) missionsOnPlayStart();
-    if (next === PHASE.DONE) missionsOnPlayDone();
+    if (next === PHASE.DONE) { if (tutorialActive) playTheme = playCam = null; else missionsOnPlayDone(); }   // チュートリアル中のことはミッションに数えない
     if (tutorialActive) tutorialOnPhase(next);
     // はずれ：「残念！」を出したまま、アームを初期位置へ戻し始める（リングは揺れながら戻る）
     //   板が持ち上がったまま・網が傾いたままのときは止めたまま（「もう一度」で台を元に戻す）
-    if (next === PHASE.DONE && round.result === 'lose' && !(round.machine.lifted() > 0.5 || round.shelf.thetaDeg > 1)) {
+    if (next === PHASE.DONE && !tutorialActive && round.result === 'lose' && !(round.machine.lifted() > 0.5 || round.shelf.thetaDeg > 1)) {
       autoReturn = true;
       zoomAt = null;
       unzoomAt = null;

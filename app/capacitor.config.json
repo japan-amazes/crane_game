@@ -3,8 +3,9 @@
   "appName": "フック王",
   "webDir": "www",
   "ios": {
-    "contentInset": "always",
-    "backgroundColor": "#2a0508"
+    "contentInset": "never",
+    "backgroundColor": "#2a0508",
+    "scrollEnabled": false
   },
   "backgroundColor": "#2a0508"
 }

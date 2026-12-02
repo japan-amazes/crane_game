@@ -2,6 +2,8 @@
 // ゲームの画面：マイボックス（景品・アイテム）・アイテム交換所・カードパック・ステージ一覧・広告（仮）・ラウンドを選ぶ画面
 // どれも画面全体にかぶせる表示（モーダル）
 // =============================================================
+import { NAME_MAX, nameWidth, clipName, checkName } from '../game/playerName.js';
+import { MISSIONS, findMission } from '../game/missions.js';
 import { CATEGORIES, ROUND, ROUNDS, ROUND_SOON, paintPrize, DUP_POINTS } from '../game/prizes.js';
 import { ITEMS, PACK_CARDS, CARD_IMG, iconTag } from '../game/items.js';
 
@@ -26,6 +28,87 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     el.innerHTML = `<div class="m-alert-box"><p>${parts.map(t => `<span>${t}</span>`).join('')}</p><button class="big" data-ok>OK</button></div>`;
     root.appendChild(el);
     el.querySelector('[data-ok]').addEventListener('click', () => el.remove());
+  }
+  const escapeHtml = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // ---- ミッション ----
+  // 一覧：受け取り済み＝緑のチェック＋「達成」／達成・未受け取り＝金色に光る丸＋「受け取る」／まだ＝空の丸＋「未達成」
+  //   onClaim(id)：受け取ったとき（main がクレジットの表示などを更新する）
+  function showMissions(onClaim) {
+    const row = (m, i) => {
+      const s = progress.missionState(m.id);
+      const cls = s === 'claimed' ? 'done' : s === 'done' ? 'ready' : 'todo';
+      const act = s === 'claimed' ? '<span class="ms-tag">達成</span>'
+        : s === 'done' ? `<button class="big" data-claim="${m.id}">受け取る</button>` : '<span class="ms-tag todo">未達成</span>';
+      return `<div class="ms-row ${cls}${i === MISSIONS.length - 1 ? ' last' : ''}"><span class="ms-chk">${s === 'claimed' ? '✓' : ''}</span>
+        <div class="ms-txt">${m.text}<small>報酬：${m.reward}クレジット</small></div><div class="ms-act">${act}</div></div>`;
+    };
+    const un = progress.missionsUnclaimed;
+    open(`
+      <div class="m-head"><b>ミッション</b><button class="m-x" data-close>×</button></div>
+      <div class="ms-sum">達成 ${progress.missionsCleared} / ${MISSIONS.length}${un ? `　（受け取っていない報酬 ${un}）` : ''}</div>
+      <div class="ms-list">${MISSIONS.map(row).join('')}</div>`);
+    root.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => {
+      const scroll = root.querySelector('.m-card').scrollTop;
+      progress.claimMission(b.dataset.claim);
+      sfx('buy');
+      if (onClaim) onClaim(b.dataset.claim);
+      if (progress.missionsFinished) { close(); return; }
+      showMissions(onClaim);
+      root.querySelector('.m-card').scrollTop = scroll;
+    }));
+  }
+  // 達成したときの画面：「受け取る」でその場で受け取り、「あとで」で閉じる（一覧から受け取れる）
+  function showMissionClear(id, onClaim, onClose) {
+    const m = findMission(id);
+    open(`
+      <div class="ms-modal-t">ミッション達成！</div>
+      <div class="ms-modal-n">${m.text}</div>
+      <div class="ms-modal-r">報酬 <b>${m.reward}</b> クレジット</div>
+      <div class="m-confirm"><button class="big" data-later>あとで</button><button class="big" data-ok>受け取る</button></div>`);
+    root.querySelector('[data-later]').addEventListener('click', () => { close(); if (onClose) onClose(); });
+    root.querySelector('[data-ok]').addEventListener('click', () => {
+      progress.claimMission(id);
+      sfx('buy');
+      close();
+      if (onClaim) onClaim(id);
+      if (onClose) onClose();
+    });
+  }
+  // ユーザー名の入力
+  //   入力欄が空のときは、今の名前（初回は付与した HookKing〜）を薄い灰色で表示。打てばそのまま上書きできる
+  //   空のまま「決定」／「あとで」：灰色の名前のまま。長さは半角15文字まで（全角は2文字分）。禁止語は決定できない
+  //   first：初回（「あとで」を出す）。onDone(name|null)：決めた名前（変えないときは null）
+  function showNameInput({ placeholder, first, onDone }) {
+    open(`
+      <div class="m-head"><b>${first ? 'ユーザー名を決めよう' : 'ユーザー名'}</b></div>
+      <div class="nm-box">
+        <input class="nm-input" type="text" maxlength="${NAME_MAX}" placeholder="${placeholder}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+        <div class="nm-count"><span>0</span>/${NAME_MAX}</div>
+      </div>
+      <div class="nm-note">※名前は後から設定で変更出来ます</div>
+      <div class="nm-err"></div>
+      <div class="m-confirm"><button class="big" data-later>${first ? 'あとで' : 'キャンセル'}</button><button class="big" data-ok>決定</button></div>`);
+    const input = root.querySelector('.nm-input'), cnt = root.querySelector('.nm-count span'), err = root.querySelector('.nm-err');
+    let composing = false;
+    const fit = () => {   // 長さを超えた分を切り落とす（日本語の変換中は待つ）
+      if (composing) return;
+      const c = clipName(input.value);
+      if (c !== input.value) input.value = c;
+      cnt.textContent = nameWidth(input.value);
+      err.textContent = '';
+    };
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionend', () => { composing = false; fit(); });
+    input.addEventListener('input', fit);
+    const ok = () => {
+      if (!input.value.trim()) { close(); onDone(null); return; }   // 空のまま：灰色の名前のまま
+      const r = checkName(input.value);
+      if (!r.ok) { err.textContent = r.msg; return; }
+      close(); onDone(r.name);
+    };
+    root.querySelector('[data-ok]').addEventListener('click', ok);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !composing) ok(); });
+    root.querySelector('[data-later]').addEventListener('click', () => { close(); onDone(null); });   // あとで／キャンセル：名前は変えない
   }
   // 確認：今の画面の上に [キャンセル][OK] を重ねる（誤操作の対策）。OK なら onOk を呼ぶ。lines は1行ずつ
   function showConfirm(lines, onOk) {
@@ -334,6 +417,7 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
       </div>`;
     open(`
       <div class="m-head"><b>⚙ 設定</b><button class="m-x" data-close>×</button></div>
+      <div class="set-sec"><b>ユーザー名</b><div class="set-name"><span>${escapeHtml(progress.name)}</span><button data-name>変更</button></div></div>
       <div class="set-sec"><b>見た目のテーマ</b>${seg('theme', 'theme', [['royal', 'デフォルト'], ['cute', 'キュート'], ['cool', 'クール']])}</div>
       <div class="set-sec"><b>カメラの距離（ノーマル）</b>${seg('camDistance', 'dist', [[0, '全体'], [1, '中'], [2, '近い']])}</div>
       <div class="set-sec"><b>ステータス表示</b>${seg('statusShow', 'stat', [[true, 'ON'], [false, 'OFF']])}</div>
@@ -348,6 +432,10 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
         btns.forEach(x => x.classList.toggle('on', x === b));
       }));
     }
+    root.querySelector('[data-name]').addEventListener('click', () => showNameInput({
+      placeholder: escapeHtml(progress.name), first: false,
+      onDone: n => { if (n) progress.setName(n); showSettings(st, on); }
+    }));
     root.querySelectorAll('[data-snd]').forEach(b => b.addEventListener('click', () => {
       const key = b.dataset.snd;
       st[key] = !st[key];
@@ -361,5 +449,5 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     }));
   }
 
-  return { showBox: () => { boxView = progress.round; showBox(); }, showShop, showStages, showAd, showNoCredit, showRoundPick, showSettings, close, prizeCanvas, get isOpen() { return !root.hidden; } };
+  return { showBox: () => { boxView = progress.round; showBox(); }, showShop, showNameInput, showMissions, showMissionClear, showStages, showAd, showNoCredit, showRoundPick, showSettings, close, prizeCanvas, get isOpen() { return !root.hidden; } };
 }

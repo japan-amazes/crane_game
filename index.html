@@ -67,11 +67,13 @@
     font-size: 15px; font-weight: 800; letter-spacing: 0.04em; color: var(--gold);
     background: linear-gradient(#5b2c8f, #2f1655); border: 2px solid var(--gold);
     box-shadow: 0 0 8px #ffd34d99, inset 0 1px 0 #ffffff44; pointer-events: none; }
-  #stageLabel::after { content: '★'; position: absolute; right: 9px; top: 50%; transform: translateY(-52%);
+  #stageLabel { padding-right: 14px !important; }   /* 右の星はなし（上のボタンの列に場所を空ける） */
+  #stageLabel::after { display: none !important; content: '★'; position: absolute; right: 9px; top: 50%; transform: translateY(-52%);
     font-size: 20px; color: var(--gold); text-shadow: 0 0 6px #ffd34d; }
   /* 右上：特訓（解放されたら）と設定 */
   #topBtns { position: absolute; right: calc(10px + var(--sar)); top: calc(34px + var(--sat)); display: flex; gap: 6px; }
-  #topBtns button { position: relative; border-radius: 999px; padding: 6px 14px; }
+  #topBtns button { position: relative; border-radius: 999px; padding: 6px 10px; }   /* ミッション・特訓・設定の3つが入るよう、左右の余白は10px */
+  #topBtns button[hidden] { display: none; }
   /* 設定画面 */
   .set-sec { margin: 4px 0 14px; }
   .set-sec > b { display: block; font-size: 13px; color: var(--sub); margin-bottom: 6px; }
@@ -201,6 +203,55 @@
   .m-alert-box p { margin: 0 0 16px; font-size: 14px; font-weight: 800; line-height: 1.6; color: #fff; text-wrap: balance; }
   .m-alert-box p span { display: inline-block; }   /* 句読点までのまとまりの途中では改行しない */
   .m-alert-box button { width: 100%; }
+  /* ミッション */
+  .ms-new { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 9px; background: #ff3b5c; color: #fff;
+    font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; padding: 0 4px; box-sizing: border-box; }
+  .ms-new[hidden] { display: none; }
+  .ms-sum { font-size: 13px; color: var(--sub); margin: -4px 0 10px; }
+  .ms-list { display: flex; flex-direction: column; gap: 6px; }
+  .ms-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; background: #ffffff14; }
+  .ms-chk { flex: 0 0 26px; height: 26px; border-radius: 50%; border: 2px solid #ffffff55; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 900; box-sizing: border-box; }
+  .ms-row.done .ms-chk { background: #3bb273; border-color: #7be3a6; color: #fff; }
+  .ms-row.ready .ms-chk { border-color: var(--gold); box-shadow: 0 0 8px var(--gold); }
+  .ms-txt { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; }
+  .ms-txt small { display: block; color: var(--gold); font-size: 12px; font-weight: 800; }
+  .ms-row.done .ms-txt { opacity: .6; }
+  .ms-act { flex: 0 0 auto; }
+  .ms-act button { font-size: 13px; padding: 8px 10px; min-width: 76px; }
+  .ms-tag { display: inline-block; min-width: 76px; text-align: center; font-size: 13px; font-weight: 800; color: #7be3a6; }
+  .ms-tag.todo { color: #ffffff66; }
+  .ms-row.last { border: 1px solid var(--gold); }
+  .ms-modal-t { font-size: 24px; font-weight: 900; color: var(--gold); text-align: center; margin-bottom: 8px; }
+  .ms-modal-n { font-size: 15px; text-align: center; margin-bottom: 14px; }
+  .ms-modal-r { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; border-radius: 14px; background: #ffffff14;
+    font-size: 16px; font-weight: 800; margin-bottom: 14px; }
+  .ms-modal-r b { color: var(--gold); font-size: 22px; }
+  /* チュートリアル：画面を薄暗くして吹き出しを出す。説明するボタンだけ明るく抜いて金の枠で囲む */
+  #tut { position: fixed; inset: 0; z-index: 60; background: #00000080; touch-action: none; }
+  #tut[hidden] { display: none; }
+  #tut.has-hole, #tut.no-dim { background: transparent; }
+  .tut-hole { position: absolute; border-radius: 18px; box-shadow: 0 0 0 9999px #00000080, 0 0 0 3px var(--gold), 0 0 18px 4px var(--gold); pointer-events: none; }
+  .tut-hole[hidden] { display: none; }
+  .tut-bubble { position: absolute; left: 50%; transform: translateX(-50%); width: min(88vw, 400px); box-sizing: border-box; padding: 14px 16px 10px;
+    border-radius: 16px; background: linear-gradient(var(--panel), #00000099); border: 2px solid var(--gold); box-shadow: 0 0 16px #00000099;
+    color: var(--text); font-size: 15px; font-weight: 800; line-height: 1.55; text-align: center; }
+  .tut-bubble p { margin: 0 0 6px; }
+  .tut-bubble small { display: block; font-size: 11px; color: var(--sub); font-weight: 600; animation: tut-blink 1.2s ease-in-out infinite; }
+  @keyframes tut-blink { 50% { opacity: .35; } }
+  /* ユーザー名の入力 */
+  .nm-box { position: relative; }
+  .nm-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px; font-weight: 700; padding: 12px 56px 12px 14px; border-radius: 12px;
+    border: 2px solid var(--line); background: #00000055; color: var(--text); outline: none; }
+  .nm-input::placeholder { color: #ffffff55; }
+  .nm-input:focus { border-color: var(--gold); }
+  .nm-count { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--sub); }
+  .nm-note { margin: 8px 2px 0; font-size: 13px; color: var(--sub); }
+  .nm-err { min-height: 20px; margin: 6px 2px 8px; font-size: 13px; font-weight: 800; color: #ff6b81; }
+  /* 設定の画面：ユーザー名 */
+  .set-name { display: flex; align-items: center; gap: 10px; }
+  .set-name span { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .set-name button { flex: 0 0 auto; font-size: 13px; padding: 6px 14px; }
   /* 設定の画面の一番下：版の番号 */
   .set-ver { margin-top: 10px; text-align: right; font-size: 11px; opacity: 0.6; }
   /* 確認の [キャンセル][OK]：横に並べる */
@@ -642,7 +693,7 @@
     </div>
     <div id="status"></div>
     <div id="stageLabel"></div>
-    <div id="topBtns"><button id="btnDebug">🎯 特訓</button><button id="btnSettings">⚙ 設定</button></div>
+    <div id="topBtns"><button id="btnMission" hidden>ミッション<span class="ms-new" hidden></span></button><button id="btnDebug">特訓</button><button id="btnSettings">⚙ 設定</button></div>
     <div id="hud"></div>
     <div id="result" hidden></div>
   </div>
@@ -693,29 +744,32 @@
 <script type="importmap">
 {
   "imports": {
-    "./src/audio/sound.js": "./src/audio/sound.js?v=20261202j",
-    "./src/game/storage.js": "./src/game/storage.js?v=20261202j",
-    "./src/audio/titleMusic.js": "./src/audio/titleMusic.js?v=20261202j",
-    "./src/game/chainRange.js": "./src/game/chainRange.js?v=20261202j",
-    "./src/game/items.js": "./src/game/items.js?v=20261202j",
-    "./src/game/prizeArt.js": "./src/game/prizeArt.js?v=20261202j",
-    "./src/game/prizes.js": "./src/game/prizes.js?v=20261202j",
-    "./src/game/progress.js": "./src/game/progress.js?v=20261202j",
-    "./src/machines/hook.js": "./src/machines/hook.js?v=20261202j",
-    "./src/machines/prizeShelf.js": "./src/machines/prizeShelf.js?v=20261202j",
-    "./src/physics/arm.js": "./src/physics/arm.js?v=20261202j",
-    "./src/physics/chain.js": "./src/physics/chain.js?v=20261202j",
-    "./src/physics/ring.js": "./src/physics/ring.js?v=20261202j",
-    "./src/physics/world.js": "./src/physics/world.js?v=20261202j",
-    "./src/render/cabinet.js": "./src/render/cabinet.js?v=20261202j",
-    "./src/render/royalGold.js": "./src/render/royalGold.js?v=20261202j",
-    "./src/render/royalStudy/mountRoyalStudy.js": "./src/render/royalStudy/mountRoyalStudy.js?v=20261202j",
-    "./src/render/royalStudy/royalExterior.js": "./src/render/royalStudy/royalExterior.js?v=20261202j",
-    "./src/render/royalStudy/royalInteriorReview.js": "./src/render/royalStudy/royalInteriorReview.js?v=20261202j",
-    "./src/render/scene.js": "./src/render/scene.js?v=20261202j",
-    "./src/ui/celebrate.js": "./src/ui/celebrate.js?v=20261202j",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=20261202j",
-    "./src/ui/screens.js": "./src/ui/screens.js?v=20261202j"
+    "./src/audio/sound.js": "./src/audio/sound.js?v=20261202m",
+    "./src/game/storage.js": "./src/game/storage.js?v=20261202m",
+    "./src/game/playerName.js": "./src/game/playerName.js?v=20261202m",
+    "./src/ui/tutorial.js": "./src/ui/tutorial.js?v=20261202m",
+    "./src/game/missions.js": "./src/game/missions.js?v=20261202m",
+    "./src/audio/titleMusic.js": "./src/audio/titleMusic.js?v=20261202m",
+    "./src/game/chainRange.js": "./src/game/chainRange.js?v=20261202m",
+    "./src/game/items.js": "./src/game/items.js?v=20261202m",
+    "./src/game/prizeArt.js": "./src/game/prizeArt.js?v=20261202m",
+    "./src/game/prizes.js": "./src/game/prizes.js?v=20261202m",
+    "./src/game/progress.js": "./src/game/progress.js?v=20261202m",
+    "./src/machines/hook.js": "./src/machines/hook.js?v=20261202m",
+    "./src/machines/prizeShelf.js": "./src/machines/prizeShelf.js?v=20261202m",
+    "./src/physics/arm.js": "./src/physics/arm.js?v=20261202m",
+    "./src/physics/chain.js": "./src/physics/chain.js?v=20261202m",
+    "./src/physics/ring.js": "./src/physics/ring.js?v=20261202m",
+    "./src/physics/world.js": "./src/physics/world.js?v=20261202m",
+    "./src/render/cabinet.js": "./src/render/cabinet.js?v=20261202m",
+    "./src/render/royalGold.js": "./src/render/royalGold.js?v=20261202m",
+    "./src/render/royalStudy/mountRoyalStudy.js": "./src/render/royalStudy/mountRoyalStudy.js?v=20261202m",
+    "./src/render/royalStudy/royalExterior.js": "./src/render/royalStudy/royalExterior.js?v=20261202m",
+    "./src/render/royalStudy/royalInteriorReview.js": "./src/render/royalStudy/royalInteriorReview.js?v=20261202m",
+    "./src/render/scene.js": "./src/render/scene.js?v=20261202m",
+    "./src/ui/celebrate.js": "./src/ui/celebrate.js?v=20261202m",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=20261202m",
+    "./src/ui/screens.js": "./src/ui/screens.js?v=20261202m"
   }
 }
 </script>
@@ -726,7 +780,7 @@
     const { initStorage } = await import('./src/game/storage.js');
     await Promise.race([initStorage(), new Promise(r => setTimeout(r, 2000))]);
   } catch (e) { console.warn('保存場所の読み込みに失敗（そのまま始める）', e); }
-  await import('./src/main.js?v=20261202j');
+  await import('./src/main.js?v=20261202m');
 </script>
 </body>
 </html>

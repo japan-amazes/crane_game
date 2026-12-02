@@ -14,6 +14,7 @@ import { ROUND } from './game/prizes.js';   // 今遊んでいるラウンド（
 import { applyChainRatio } from './game/chainRange.js';
 import { celebrate } from './ui/celebrate.js';
 import { startTitleMusic } from './audio/titleMusic.js';
+import { createTutorialOverlay } from './ui/tutorial.js';
 
 // トップ画面：START を押したらフェードして消す（ゲームの準備は後ろで進める）
 // トップ画面の曲は START で小さくして止め、ゲームのBGMはそのあとから始める（titleDone）
@@ -636,6 +637,7 @@ async function boot() {
   // ①を押したとき：まだ払っていなければクレジットを使う。足りなければ広告の案内
   function startPlay() {
     if (paid) return true;
+    if (tutorialActive) return true;   // チュートリアルの1プレイはクレジットを使わない（paid も立てないので、リトライ券も使わない）
     if (!training && !progress.useCredit(debug.unlimited)) {   // 特訓モードはクレジットを使わない
       screens.showNoCredit(() => showHud());
       return false;
@@ -684,6 +686,103 @@ async function boot() {
     });
   }
   document.getElementById('btnSettings').addEventListener('click', openSettings);
+
+  // ユーザー名：初めて START を押してプレイ画面に切り替わったときに1回だけ聞く（「あとで」なら付与した名前のまま）
+  //   そのあと、チュートリアルがまだならチュートリアルを始める
+  titleDone.then(() => {
+    if (progress.namePrompted) { setTimeout(startTutorial, 600); return; }
+    setTimeout(() => screens.showNameInput({
+      placeholder: progress.defaultName, first: true,
+      onDone: n => { if (n) progress.setName(n); else progress.markNamePrompted(); startTutorial(); }
+    }), 600);   // タイトルが消えてから
+  });
+
+  // ---- ミッション ----
+  //   達成したら「ミッション達成！」の画面を出す（ほかの画面や結果が出ている間・プレイ中は待って、あとで出す）
+  //   画面上部の「ミッション」ボタン：受け取っていない報酬の数を赤い丸で出す。全部受け取ったら消える
+  const btnMission = document.getElementById('btnMission');
+  const missionQueue = [];
+  function updateMissionButton() {
+    btnMission.hidden = progress.missionsFinished;
+    const n = progress.missionsUnclaimed, badge = btnMission.querySelector('.ms-new');
+    badge.hidden = !n;
+    badge.textContent = n;
+  }
+  function onMissionClaimed() { updateMissionButton(); showHud(); }
+  progress.onMission = id => { missionQueue.push(id); updateMissionButton(); };
+  btnMission.addEventListener('click', () => screens.showMissions(onMissionClaimed));
+  let missionShowing = false;
+  function showNextMission() {
+    if (missionShowing || !missionQueue.length || !titleGone) return;
+    const ph = round.arm.phase;
+    if (screens.isOpen || tutOverlay.open || !document.getElementById('result').hidden || celebrating()) return;
+    if (!(ph === PHASE.READY)) return;
+    const id = missionQueue.shift();
+    if (progress.missionState(id) !== 'done') { showNextMission(); return; }   // もう受け取った
+    missionShowing = true;
+    screens.showMissionClear(id, onMissionClaimed, () => { missionShowing = false; updateMissionButton(); setTimeout(showNextMission, 300); });
+  }
+  const celebrating = () => !!document.querySelector('.cel');   // お祝いの画面が出ている
+  let titleGone = false;
+  titleDone.then(() => setTimeout(() => { titleGone = true; }, 600));
+  setInterval(showNextMission, 500);
+  // テーマ・カメラ：プレイを始めたときの状態で、終わったら達成（特訓モードは数えない）
+  let playTheme = null, playCam = null;
+  function missionsOnPlayStart() { playTheme = theme; playCam = camMode; }
+  function missionsOnPlayDone() {
+    if (training || playTheme == null) return;
+    if (playCam === 'front' || playCam === 'zoom') progress.achieve('camPlay');
+    if (playTheme === 'cute') progress.achieve('cutePlay');
+    if (playTheme === 'cool') progress.achieve('coolPlay');
+    playTheme = playCam = null;
+  }
+  updateMissionButton();
+  progress.checkStoredMissions();   // 前からの記録で、もう満たしているもの
+
+  // ---- チュートリアル（最初の1プレイだけ。操作ごとに一度止まって説明する）----
+  //   このプレイはクレジットを使わない。ガイドライン（赤いライン）を出す。スキップはなし
+  //   最後まで終えたら「済み」を保存する（途中でアプリを閉じたら、次の起動でもう一度最初から）
+  const TUT = {
+    intro: 'リングをフックに掛けて板を持ち上げよう。\n網が傾いて景品が落ちたら獲得！',
+    x: '①を押している間、リングが横に動きます。\n離すと止まります。',
+    line: '赤いラインの所がリングの真下。\nフックの位置に合わせよう。',
+    z: '②を押している間、リングが奥へ動きます。',
+    descend: 'リングが下りていきます。\nフックに掛かるか見てみよう。',
+    camera: '「正面ズーム」「斜めズーム」でカメラを\n切り替えたり、景品パネルを長押しして\n確認したりできます。'
+  };
+  const tutOverlay = createTutorialOverlay();
+  let tutorialActive = false, tutPaused = false, tutStep = 0;
+  async function startTutorial() {
+    if (tutorialActive || progress.tutorialDone || training) return;
+    if (round.arm.phase !== PHASE.READY) return;
+    tutorialActive = true;
+    tutStep = 1;
+    await tutOverlay.say(TUT.intro);
+    await tutOverlay.say(TUT.x, btnX);
+    tutStep = 2;   // ①を押すのを待つ
+  }
+  async function tutorialOnPhase(next) {
+    if (next === PHASE.WAIT_Z && tutStep === 2) {   // ①を離して止まった
+      tutStep = 3;
+      tutPaused = true;
+      await tutOverlay.say(TUT.line, null, { dim: false });   // 赤いラインが見えるように、画面は暗くしない
+      await tutOverlay.say(TUT.z, btnZ);
+      tutPaused = false;
+      tutStep = 4;
+    } else if (next === PHASE.DESCEND && tutStep === 4) {   // ②を離して下り始めた
+      tutStep = 5;
+      tutPaused = true;
+      await tutOverlay.say(TUT.descend);
+      tutPaused = false;
+      tutStep = 6;
+    } else if (next === PHASE.DONE && tutStep >= 4) {   // 結果が出た
+      tutStep = 7;
+      await tutOverlay.say(TUT.camera, document.querySelector('#controls .views'));
+      progress.setTutorialDone();
+      tutorialActive = false;
+      tutStep = 0;
+    }
+  }
 
   // 試験：操作ボタンを、仮の下部外装の前面に合わせて置く（画面の大きさが変わるたびに合わせ直す）
   //   外装の中：上に流れる文字の帯（TICKER_H）、その下に操作ボタン、底に余白（CTL_PAD_BOTTOM）
@@ -869,6 +968,9 @@ async function boot() {
     if (next === PHASE.ASCEND) sound.sfx('ascend');
     if (next === PHASE.DONE) sound.sfx(round.result === 'win' ? 'win' : 'lose');
     if (next === PHASE.DONE) showResult(round);
+    if (next === PHASE.MOVE_X && playTheme == null) missionsOnPlayStart();
+    if (next === PHASE.DONE) missionsOnPlayDone();
+    if (tutorialActive) tutorialOnPhase(next);
     // はずれ：「残念！」を出したまま、アームを初期位置へ戻し始める（リングは揺れながら戻る）
     //   板が持ち上がったまま・網が傾いたままのときは止めたまま（「もう一度」で台を元に戻す）
     if (next === PHASE.DONE && round.result === 'lose' && !(round.machine.lifted() > 0.5 || round.shelf.thetaDeg > 1)) {
@@ -1043,7 +1145,7 @@ async function boot() {
     let n = 0;
     // 結果が出たら物理計算を止めて、その瞬間の状態で静止させる
     // （板を吊ったまま計算を続けると、張ったチェーンが細かく震え出すため）
-    const running = round.arm.phase !== PHASE.DONE;
+    const running = round.arm.phase !== PHASE.DONE && !tutPaused;   // チュートリアルの説明中は止める
     while (running && acc >= STEP && n < 16) { view.savePrev(); round.step(); acc -= STEP; n++; }
     if (!running) acc = 0;
     if (n === 16) acc = 0; // 端末が重いときは遅れを捨てる
@@ -1067,7 +1169,7 @@ async function boot() {
     //   リングが下がり始めたら消して、初期位置に戻って①が押せる状態になったらまた出す
     {
       const ph = round.arm.phase;
-      const on = effectList().some(e => e.it.id === 'guideLine') || !!window.__aimTest;   // 使用中の表示と同じ判定（片方だけ出ないように）。必ず true / false にする（undefined だと線が出てしまう）
+      const on = effectList().some(e => e.it.id === 'guideLine') || tutorialActive || !!window.__aimTest;   // チュートリアル中も出す   // 使用中の表示と同じ判定（片方だけ出ないように）。必ず true / false にする（undefined だと線が出てしまう）
       const aimV = on && [PHASE.READY, PHASE.MOVE_X, PHASE.STOP_X, PHASE.WAIT_Z, PHASE.MOVE_Z, PHASE.STOP_Z].includes(ph);
       const aimH = aimV && ph !== PHASE.MOVE_X && ph !== PHASE.READY;
       view.setAimLines(aimV, aimH);

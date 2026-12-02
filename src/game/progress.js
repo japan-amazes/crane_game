@@ -2,6 +2,8 @@
 // 遊びの記録（スマホの中に保存）
 // ステージの進み具合・クリア済み・コレクション・ポイント・アイテム・カードパック・クレジット
 // =============================================================
+import { makeDefaultName } from './playerName.js';
+import { MISSIONS, findMission } from './missions.js';
 import { CATEGORIES, ROUNDS, setRound, findItem, DUP_POINTS } from './prizes.js';
 import { findItemDef, drawCard, PACK_CARDS, BOOST_MS } from './items.js';
 
@@ -42,9 +44,10 @@ export function createProgress(stageTotal) {
     regenAt: Date.now(),  // 時間の回復を数え始めた時刻
     prizes: {}            // ステージ番号 → 出ている景品ID（再起動やスキップのあとで戻っても同じ景品を出す。獲得したら消す）
   };
+  let hadSave = false;   // 前から遊んでいる記録があるか（チュートリアルを出すかどうか）
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (saved) Object.assign(st, saved);
+    if (saved) { Object.assign(st, saved); hadSave = true; }
     else {
       // 前の版のステージ保存を引き継ぐ
       const old = JSON.parse(localStorage.getItem(OLD_STAGE_KEY) || 'null');
@@ -66,6 +69,34 @@ export function createProgress(stageTotal) {
   st.round = Math.min(Math.max(0, st.round), ROUNDS.length - 1);
   if (!Array.isArray(st.roundsDone)) st.roundsDone = [];
   if (!st.rounds || typeof st.rounds !== 'object') st.rounds = {};
+  // ユーザー名：入力しなかったときの名前（HookKing＋ランダムな7桁）は最初に1回だけ作って保存する
+  if (!st.defaultName) { st.defaultName = makeDefaultName(); save(); }
+  // ミッション：id → 'done'（達成・未受け取り）/ 'claimed'（受け取り済み）
+  if (!st.missions || typeof st.missions !== 'object') st.missions = {};
+  // 達成したときに呼ぶ（main が「ミッション達成！」の画面を出す）
+  let onMission = null;
+  function achieve(id) {
+    if (st.missions[id]) return false;   // もう達成している
+    st.missions[id] = 'done';
+    save();
+    if (onMission) onMission(id);
+    return true;
+  }
+  // 前からの記録で、もう満たしているもの（初めての獲得・ステージ3・カテゴリーのコンプリート）
+  function checkStoredMissions() {
+    const anyPrize = Object.keys(st.box || {}).length > 0 || Object.values(st.rounds || {}).some(r => Object.keys(r.box || {}).length > 0)
+      || (st.roundsDone || []).length > 0;
+    if (anyPrize) achieve('firstWin');
+    if (st.frontier >= 2) achieve('stage3');
+    const anyComplete = (st.completed || []).length > 0 || Object.values(st.rounds || {}).some(r => (r.completed || []).length > 0)
+      || (st.roundsDone || []).length > 0;
+    if (anyComplete) achieve('catComplete');
+  }
+  // チュートリアル：前からステージを進めている・景品やポイントを持っている記録なら、済んでいることにする
+  if (st.tutorialDone == null) {
+    st.tutorialDone = hadSave && (st.frontier > 0 || st.stage > 0 || Object.keys(st.box || {}).length > 0 || st.points > 0 || (st.roundsDone || []).length > 0);
+    save();
+  }
   // 1回だけ：古いプログラムが混ざって、ガイドラインが24時間になってしまった分を、今から10分に直す
   if (!st.fixGuide1) {
     const g = st.boosts && st.boosts.guideLine, max = Date.now() + 10 * 60 * 1000;
@@ -158,6 +189,36 @@ export function createProgress(stageTotal) {
     get stage() { return st.stage; },
     get frontier() { return st.frontier; },
     get points() { return st.points; },
+    // ---- ユーザー名 ----
+    get name() { return st.name || st.defaultName; },
+    get defaultName() { return st.defaultName; },
+    get hasCustomName() { return !!st.name; },
+    get namePrompted() { return !!st.namePrompted; },   // 名前の入力画面を出したか（初回だけ出す）
+    setName(n) { st.name = n || null; st.namePrompted = true; save(); },
+    markNamePrompted() { st.namePrompted = true; save(); },
+    // ---- ミッション ----
+    set onMission(fn) { onMission = fn; },
+    checkStoredMissions() { checkStoredMissions(); },
+    achieve(id) { return achieve(id); },
+    missionState(id) { return st.missions[id] || null; },   // null / 'done' / 'claimed'
+    get missionsUnclaimed() { return MISSIONS.filter(m => st.missions[m.id] === 'done').length; },
+    get missionsCleared() { return MISSIONS.filter(m => st.missions[m.id]).length; },
+    get missionsFinished() { return st.missions.all === 'claimed'; },   // 全部受け取った（ボタンを消す）
+    // 報酬を受け取る：クレジットを足す（上限を超えても増やす）。1〜9を全部受け取ったら 10番目を達成
+    claimMission(id) {
+      if (st.missions[id] !== 'done') return 0;
+      const m = findMission(id);
+      refreshCredits();
+      if (st.credits >= regenMax()) st.regenAt = Date.now();
+      st.credits += m.reward;
+      st.missions[id] = 'claimed';
+      save();
+      if (id !== 'all' && MISSIONS.every(x => x.id === 'all' || st.missions[x.id] === 'claimed')) achieve('all');
+      return m.reward;
+    },
+    // ---- チュートリアル（最初の1プレイだけ）----
+    get tutorialDone() { return !!st.tutorialDone; },
+    setTutorialDone() { st.tutorialDone = true; save(); },
     get credits() { refreshCredits(); return st.credits; },
     // 次の回復までの残り（ミリ秒）。10以上で回復しないときは null
     get regenRemain() {
@@ -195,6 +256,7 @@ export function createProgress(stageTotal) {
       st.stage = wrapped ? 0 : next;
       st.frontier = wrapped ? st.frontier : Math.max(st.frontier, st.stage);
       save();
+      if (st.frontier >= 2) achieve('stage3');   // ステージ3（番号2）まで進んだ
       return { wrapped };
     },
     // 「別のステージへ」：先頭なら次へ進む、前のステージからなら先頭へ戻る
@@ -227,6 +289,7 @@ export function createProgress(stageTotal) {
       st.points -= def.price;
       st.items[id] = (st.items[id] || 0) + 1;
       save();
+      achieve('exchange');
       return true;
     },
     // 1つ使う（数を減らして、その場で効くものは効かせる）。持っていなければ false
@@ -241,6 +304,7 @@ export function createProgress(stageTotal) {
         st.boosts[id] = Math.max(st.boosts[id] || 0, Date.now()) + (def.boostMs || BOOST_MS);   // 効いている間なら時間を延ばす
       }
       save();
+      achieve('useItem');
       return true;
     },
     // 強化の残り時間（ミリ秒）。効いていなければ 0
@@ -292,6 +356,9 @@ export function createProgress(stageTotal) {
       let points = 0;
       if (had > 0) { points = DUP_POINTS[it.rarity]; st.points += points; }
       const completedCat = checkComplete(it.cat);
+      achieve('firstWin');
+      if (points > 0) achieve('dupPoints');
+      if (completedCat) achieve('catComplete');
       // 全カテゴリーをコンプリート：特訓モードを開放して、次のラウンドへ
       const allComplete = !!completedCat && CATEGORIES.every(c => st.completed.includes(c.id));
       let trainingNew = false, nextRound = null;

@@ -576,6 +576,7 @@ async function boot() {
     const list = effectList();
     const html = c => list.map(e => `<span class="ef">${itemsMod.iconTag(e.it)}<span>${remainText(e.r, c)}</span></span>`).join('');
     effectsEl.classList.remove('compact');
+    if (!list.length) { effectsEl.innerHTML = '<span class="ef-none">使用中のアイテムはありません</span>'; return; }   // 何も使っていないとき
     effectsEl.innerHTML = html(false);
     if (list.length && effectsEl.scrollHeight > effectsEl.clientHeight + 1) {   // 入りきらない
       effectsEl.classList.add('compact');

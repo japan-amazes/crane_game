@@ -42,7 +42,7 @@ workflows:
   # Android 版のテスト用 APK：Windows の Android エミュレーターなどに入れて試す用（ストアに出す前のテスト）
   android-debug:
     name: Android版（テスト用APK）
-    instance_type: linux_x2
+    instance_type: mac_mini_m2   # 無料の個人アカウントで使えるのは macOS M2 だけ（Linux は有料）。macOS でも Android 版は作れる
     max_build_duration: 30
     environment:
       node: 22

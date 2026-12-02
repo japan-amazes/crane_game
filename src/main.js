@@ -745,9 +745,7 @@ async function boot() {
   const TUT = {
     intro: 'リングをフックに掛けて板を持ち上げよう。\n網が傾いて景品が落ちたら獲得！',
     x: '①を押している間、リングが横に動きます。\n離すと止まります。',
-    line: '赤いラインの所がリングの真下。\nフックの位置に合わせよう。',
     z: '②を押している間、リングが奥へ動きます。',
-    descend: 'リングが下りていきます。\nフックに掛かるか見てみよう。',
     camera: '「正面ズーム」「斜めズーム」でカメラを\n切り替えたり、景品パネルを長押しして\n確認したりできます。'
   };
   const tutOverlay = createTutorialOverlay();
@@ -762,19 +760,12 @@ async function boot() {
     tutStep = 2;   // ①を押すのを待つ
   }
   async function tutorialOnPhase(next) {
-    if (next === PHASE.WAIT_Z && tutStep === 2) {   // ①を離して止まった
+    if (next === PHASE.WAIT_Z && tutStep === 2) {   // ①を離して止まった：②の説明
       tutStep = 3;
       tutPaused = true;
-      await tutOverlay.say(TUT.line, null, { dim: false });   // 赤いラインが見えるように、画面は暗くしない
       await tutOverlay.say(TUT.z, btnZ);
       tutPaused = false;
       tutStep = 4;
-    } else if (next === PHASE.DESCEND && tutStep === 4) {   // ②を離して下り始めた
-      tutStep = 5;
-      tutPaused = true;
-      await tutOverlay.say(TUT.descend);
-      tutPaused = false;
-      tutStep = 6;
     } else if (next === PHASE.DONE && tutStep >= 4) {   // 結果が出た
       tutStep = 7;
       await tutOverlay.say(TUT.camera, document.querySelector('#controls .views'));

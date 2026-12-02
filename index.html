@@ -240,6 +240,7 @@
     border-radius: 16px; background: linear-gradient(var(--panel), #00000099); border: 2px solid var(--gold); box-shadow: 0 0 16px #00000099;
     color: var(--text); font-size: 15px; font-weight: 800; line-height: 1.55; text-align: center; }
   .tut-bubble p { margin: 0 0 6px; }
+  .tut-bubble p span { display: inline-block; white-space: nowrap; }   /* 区切りの途中では改行しない */
   .tut-bubble small { display: block; font-size: 11px; color: var(--sub); font-weight: 600; animation: tut-blink 1.2s ease-in-out infinite; }
   @keyframes tut-blink { 50% { opacity: .35; } }
   /* ユーザー名の入力 */
@@ -747,32 +748,32 @@
 <script type="importmap">
 {
   "imports": {
-    "./src/audio/sound.js": "./src/audio/sound.js?v=20261202n",
-    "./src/game/storage.js": "./src/game/storage.js?v=20261202n",
-    "./src/game/playerName.js": "./src/game/playerName.js?v=20261202n",
-    "./src/ui/tutorial.js": "./src/ui/tutorial.js?v=20261202n",
-    "./src/game/missions.js": "./src/game/missions.js?v=20261202n",
-    "./src/audio/titleMusic.js": "./src/audio/titleMusic.js?v=20261202n",
-    "./src/game/chainRange.js": "./src/game/chainRange.js?v=20261202n",
-    "./src/game/items.js": "./src/game/items.js?v=20261202n",
-    "./src/game/prizeArt.js": "./src/game/prizeArt.js?v=20261202n",
-    "./src/game/prizes.js": "./src/game/prizes.js?v=20261202n",
-    "./src/game/progress.js": "./src/game/progress.js?v=20261202n",
-    "./src/machines/hook.js": "./src/machines/hook.js?v=20261202n",
-    "./src/machines/prizeShelf.js": "./src/machines/prizeShelf.js?v=20261202n",
-    "./src/physics/arm.js": "./src/physics/arm.js?v=20261202n",
-    "./src/physics/chain.js": "./src/physics/chain.js?v=20261202n",
-    "./src/physics/ring.js": "./src/physics/ring.js?v=20261202n",
-    "./src/physics/world.js": "./src/physics/world.js?v=20261202n",
-    "./src/render/cabinet.js": "./src/render/cabinet.js?v=20261202n",
-    "./src/render/royalGold.js": "./src/render/royalGold.js?v=20261202n",
-    "./src/render/royalStudy/mountRoyalStudy.js": "./src/render/royalStudy/mountRoyalStudy.js?v=20261202n",
-    "./src/render/royalStudy/royalExterior.js": "./src/render/royalStudy/royalExterior.js?v=20261202n",
-    "./src/render/royalStudy/royalInteriorReview.js": "./src/render/royalStudy/royalInteriorReview.js?v=20261202n",
-    "./src/render/scene.js": "./src/render/scene.js?v=20261202n",
-    "./src/ui/celebrate.js": "./src/ui/celebrate.js?v=20261202n",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=20261202n",
-    "./src/ui/screens.js": "./src/ui/screens.js?v=20261202n"
+    "./src/audio/sound.js": "./src/audio/sound.js?v=20261202o",
+    "./src/game/storage.js": "./src/game/storage.js?v=20261202o",
+    "./src/game/playerName.js": "./src/game/playerName.js?v=20261202o",
+    "./src/ui/tutorial.js": "./src/ui/tutorial.js?v=20261202o",
+    "./src/game/missions.js": "./src/game/missions.js?v=20261202o",
+    "./src/audio/titleMusic.js": "./src/audio/titleMusic.js?v=20261202o",
+    "./src/game/chainRange.js": "./src/game/chainRange.js?v=20261202o",
+    "./src/game/items.js": "./src/game/items.js?v=20261202o",
+    "./src/game/prizeArt.js": "./src/game/prizeArt.js?v=20261202o",
+    "./src/game/prizes.js": "./src/game/prizes.js?v=20261202o",
+    "./src/game/progress.js": "./src/game/progress.js?v=20261202o",
+    "./src/machines/hook.js": "./src/machines/hook.js?v=20261202o",
+    "./src/machines/prizeShelf.js": "./src/machines/prizeShelf.js?v=20261202o",
+    "./src/physics/arm.js": "./src/physics/arm.js?v=20261202o",
+    "./src/physics/chain.js": "./src/physics/chain.js?v=20261202o",
+    "./src/physics/ring.js": "./src/physics/ring.js?v=20261202o",
+    "./src/physics/world.js": "./src/physics/world.js?v=20261202o",
+    "./src/render/cabinet.js": "./src/render/cabinet.js?v=20261202o",
+    "./src/render/royalGold.js": "./src/render/royalGold.js?v=20261202o",
+    "./src/render/royalStudy/mountRoyalStudy.js": "./src/render/royalStudy/mountRoyalStudy.js?v=20261202o",
+    "./src/render/royalStudy/royalExterior.js": "./src/render/royalStudy/royalExterior.js?v=20261202o",
+    "./src/render/royalStudy/royalInteriorReview.js": "./src/render/royalStudy/royalInteriorReview.js?v=20261202o",
+    "./src/render/scene.js": "./src/render/scene.js?v=20261202o",
+    "./src/ui/celebrate.js": "./src/ui/celebrate.js?v=20261202o",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=20261202o",
+    "./src/ui/screens.js": "./src/ui/screens.js?v=20261202o"
   }
 }
 </script>
@@ -783,7 +784,7 @@
     const { initStorage } = await import('./src/game/storage.js');
     await Promise.race([initStorage(), new Promise(r => setTimeout(r, 2000))]);
   } catch (e) { console.warn('保存場所の読み込みに失敗（そのまま始める）', e); }
-  await import('./src/main.js?v=20261202n');
+  await import('./src/main.js?v=20261202o');
 </script>
 </body>
 </html>

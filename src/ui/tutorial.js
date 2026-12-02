@@ -28,9 +28,16 @@ export function createTutorialOverlay() {
   }
   //   dim：false なら画面を暗くしない（赤いラインなど、筐体の中を見せたいとき）
   function say(text, target = null, { dim = true } = {}) {
-    p.innerHTML = text.split('\n').map(t => `<span>${t}</span>`).join('<br>');
+    // 改行は「、」「。」「！」の区切りの所だけ（「す。」などが1つだけ次の行に落ちないように）
+    p.innerHTML = text.split('\n').map(line =>
+      (line.match(/[^、。！？]+[、。！？]?/g) || [line]).map(t => `<span>${t}</span>`).join('')).join('<br>');
     el.hidden = false;
     el.classList.toggle('no-dim', !dim);
+    // 区切りのかたまりが吹き出しの幅に入りきらないときは、入るまで文字を小さくする（画面の狭い機種）
+    p.style.fontSize = '';
+    let fs = parseFloat(getComputedStyle(p).fontSize);
+    const tooWide = () => [...p.querySelectorAll('span')].some(s => s.offsetWidth > p.clientWidth + 0.5);
+    while (tooWide() && fs > 11) { fs -= 0.5; p.style.fontSize = `${fs}px`; }
     const r = place(target);
     // 吹き出しの位置：説明するボタンがあればその上、なければ筐体の画面の下寄り
     bubble.style.top = '';

@@ -38,3 +38,25 @@ workflows:
     artifacts:
       - build/ipa/*.ipa
       - /tmp/xcodebuild.log
+
+  # Android 版のテスト用 APK：Windows の Android エミュレーターなどに入れて試す用（ストアに出す前のテスト）
+  android-debug:
+    name: Android版（テスト用APK）
+    instance_type: linux_x2
+    max_build_duration: 30
+    environment:
+      node: 22
+      java: 21
+    scripts:
+      - name: ゲーム本体をアプリにコピー
+        script: |
+          cd app
+          npm ci
+          npm run sync:android
+      - name: テスト用 APK を作る
+        script: |
+          cd app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+    artifacts:
+      - app/android/app/build/outputs/apk/debug/*.apk

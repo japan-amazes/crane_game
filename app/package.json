@@ -4,11 +4,14 @@
   "description": "フック王のアプリ版（Capacitor）。ゲーム本体はリポジトリのいちばん上のファイルをそのまま使う",
   "scripts": {
     "copy-web": "node scripts/copy-web.mjs",
-    "sync": "npm run copy-web && npx cap sync ios"
+    "sync": "npm run copy-web && npx cap sync ios",
+    "sync:android": "npm run copy-web && npx cap sync android"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.6.2",
-    "@capacitor/ios": "^8.6.2"
+    "@capacitor/ios": "^8.6.2",
+    "@capacitor/preferences": "^8.0.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.2"

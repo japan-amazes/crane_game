@@ -528,6 +528,9 @@
   /* =========================================================
      テーマ「フック王」（初めて起動したとき）：えんじ色と金色。トップ画面と同じ雰囲気
      ========================================================= */
+  /* いちばん外側（html）の背景もテーマの色に（機種によってアプリの下にできるすき間・ステータスバーの所に、キュートの紫が見えないように） */
+  html:has(> body.theme-royal) { background: #22040a; }
+  html:has(> body.theme-cool) { background: #05070c; }
   body.theme-royal {
     --bg: #2a0508; --panel: #4a0a12; --line: #b8862e; --text: #ffffff; --sub: #f0d9a8;
     --accent: #e0ad3c; --pink: #f3c64a; --gold: #f6dc8e;
@@ -690,31 +693,31 @@
 <script type="importmap">
 {
   "imports": {
-    "./src/audio/sound.js": "./src/audio/sound.js?v=20261202g",
-    "./src/audio/titleMusic.js": "./src/audio/titleMusic.js?v=20261202g",
-    "./src/game/chainRange.js": "./src/game/chainRange.js?v=20261202g",
-    "./src/game/items.js": "./src/game/items.js?v=20261202g",
-    "./src/game/prizeArt.js": "./src/game/prizeArt.js?v=20261202g",
-    "./src/game/prizes.js": "./src/game/prizes.js?v=20261202g",
-    "./src/game/progress.js": "./src/game/progress.js?v=20261202g",
-    "./src/machines/hook.js": "./src/machines/hook.js?v=20261202g",
-    "./src/machines/prizeShelf.js": "./src/machines/prizeShelf.js?v=20261202g",
-    "./src/physics/arm.js": "./src/physics/arm.js?v=20261202g",
-    "./src/physics/chain.js": "./src/physics/chain.js?v=20261202g",
-    "./src/physics/ring.js": "./src/physics/ring.js?v=20261202g",
-    "./src/physics/world.js": "./src/physics/world.js?v=20261202g",
-    "./src/render/cabinet.js": "./src/render/cabinet.js?v=20261202g",
-    "./src/render/royalGold.js": "./src/render/royalGold.js?v=20261202g",
-    "./src/render/royalStudy/mountRoyalStudy.js": "./src/render/royalStudy/mountRoyalStudy.js?v=20261202g",
-    "./src/render/royalStudy/royalExterior.js": "./src/render/royalStudy/royalExterior.js?v=20261202g",
-    "./src/render/royalStudy/royalInteriorReview.js": "./src/render/royalStudy/royalInteriorReview.js?v=20261202g",
-    "./src/render/scene.js": "./src/render/scene.js?v=20261202g",
-    "./src/ui/celebrate.js": "./src/ui/celebrate.js?v=20261202g",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=20261202g",
-    "./src/ui/screens.js": "./src/ui/screens.js?v=20261202g"
+    "./src/audio/sound.js": "./src/audio/sound.js?v=20261202h",
+    "./src/audio/titleMusic.js": "./src/audio/titleMusic.js?v=20261202h",
+    "./src/game/chainRange.js": "./src/game/chainRange.js?v=20261202h",
+    "./src/game/items.js": "./src/game/items.js?v=20261202h",
+    "./src/game/prizeArt.js": "./src/game/prizeArt.js?v=20261202h",
+    "./src/game/prizes.js": "./src/game/prizes.js?v=20261202h",
+    "./src/game/progress.js": "./src/game/progress.js?v=20261202h",
+    "./src/machines/hook.js": "./src/machines/hook.js?v=20261202h",
+    "./src/machines/prizeShelf.js": "./src/machines/prizeShelf.js?v=20261202h",
+    "./src/physics/arm.js": "./src/physics/arm.js?v=20261202h",
+    "./src/physics/chain.js": "./src/physics/chain.js?v=20261202h",
+    "./src/physics/ring.js": "./src/physics/ring.js?v=20261202h",
+    "./src/physics/world.js": "./src/physics/world.js?v=20261202h",
+    "./src/render/cabinet.js": "./src/render/cabinet.js?v=20261202h",
+    "./src/render/royalGold.js": "./src/render/royalGold.js?v=20261202h",
+    "./src/render/royalStudy/mountRoyalStudy.js": "./src/render/royalStudy/mountRoyalStudy.js?v=20261202h",
+    "./src/render/royalStudy/royalExterior.js": "./src/render/royalStudy/royalExterior.js?v=20261202h",
+    "./src/render/royalStudy/royalInteriorReview.js": "./src/render/royalStudy/royalInteriorReview.js?v=20261202h",
+    "./src/render/scene.js": "./src/render/scene.js?v=20261202h",
+    "./src/ui/celebrate.js": "./src/ui/celebrate.js?v=20261202h",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=20261202h",
+    "./src/ui/screens.js": "./src/ui/screens.js?v=20261202h"
   }
 }
 </script>
-<script type="module" src="./src/main.js?v=20261202g"></script>
+<script type="module" src="./src/main.js?v=20261202h"></script>
 </body>
 </html>

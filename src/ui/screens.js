@@ -29,6 +29,18 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     root.appendChild(el);
     el.querySelector('[data-ok]').addEventListener('click', () => el.remove());
   }
+  // 確認用（一時的）：画面の幅・拡大率・文字の倍率（16px の文字が実際に何 px で表示されているか）
+  function screenInfo() {
+    const t = document.createElement('span');
+    t.style.cssText = 'position:absolute;visibility:hidden;font-size:16px;line-height:1;white-space:nowrap';
+    t.textContent = 'MMMMMMMMMM';
+    document.body.appendChild(t);
+    const w = t.getBoundingClientRect().width;
+    t.style.fontFamily = 'monospace';
+    t.remove();
+    const vv = window.visualViewport;
+    return `幅${innerWidth} 拡大${vv ? vv.scale.toFixed(2) : '-'} 文字${(w / 10 / 16 * 100).toFixed(0)}%`;
+  }
   const escapeHtml = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // お知らせ：文と [OK] だけの画面。OK で閉じて onOk を呼ぶ
   function showNotice(text, onOk) {
@@ -428,7 +440,7 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
       <div class="set-sec"><b>ステータス表示</b>${seg('statusShow', 'stat', [[true, 'ON'], [false, 'OFF']])}</div>
       <div class="set-sec"><b>BGM</b>${snd('bgm', '♪ BGM')}</div>
       <div class="set-sec"><b>効果音</b>${snd('sfx', '効果音')}</div>
-      <div class="set-ver">版 ${window.__appVersion || ''}</div>`);
+      <div class="set-ver">版 ${window.__appVersion || ''}　${screenInfo()}</div>`);
     for (const [key, attr] of [['theme', 'theme'], ['camDistance', 'dist'], ['statusShow', 'stat']]) {
       const btns = root.querySelectorAll(`[data-${attr}]`);
       btns.forEach(b => b.addEventListener('click', () => {

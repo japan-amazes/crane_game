@@ -11,11 +11,19 @@
 const PREFIX = 'crane.';
 const MIGRATED_KEY = 'crane.storage.migrated';   // Preferences への引っ越しが済んだ印（Preferences 側に置く）
 
+// アプリの中の Capacitor（ネイティブ側が入れる部分だけ）には registerPlugin がないので、
+// nativePromise（プラグイン名・メソッド名・引数）で直接呼ぶ
 function nativePrefs() {
   const C = window.Capacitor;
-  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;   // Web 版
-  if (!C.isPluginAvailable || !C.isPluginAvailable('Preferences')) return null;   // 部品が入っていない古いアプリ
-  return C.registerPlugin('Preferences');
+  if (!C || typeof C.nativePromise !== 'function') return null;   // Web 版
+  try { if (typeof C.isNativePlatform === 'function' && !C.isNativePlatform()) return null; } catch { return null; }
+  const call = (method, options = {}) => C.nativePromise('Preferences', method, options);
+  return {
+    keys: () => call('keys'),
+    get: o => call('get', o),
+    set: o => call('set', o),
+    remove: o => call('remove', o)
+  };
 }
 
 export let storageMode = 'web';   // 'web' / 'native'（設定の画面などで確認用）

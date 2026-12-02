@@ -39,6 +39,7 @@ export function createSound() {
   try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch { /* 保存できない環境 */ }
 
   let ctx = null, master = null, bgmGain = null, sfxGain = null;
+  let bgmStreamUrl = null;   // 長い曲（stream）のとき、その URL
   let fxOut = null, fxVerb = null;   // カードパックの音用（左右の広がり・残響・音割れ防止つき）
   const waves = {};
   let noiseBuf = null;
@@ -160,8 +161,41 @@ export function createSound() {
     }
   }
 
+  // 長い曲（stream）：全部をメモリに広げず、<audio> で少しずつ読み込みながら鳴らす（iPhone でメモリを使いすぎないように）
+  //   音量は Web Audio の bgmGain を通して変える（iPhone では <audio> の音量を変えられないため）
+  //   最後まで行ったら、STREAM_GAP 秒空けて頭からくり返す
+  const STREAM_GAP = 1.0;
+  let bgmStream = null, streamGapTimer = null;   // bgmStream：{ el, url }
+  const streamEls = {};   // url → { el }（createMediaElementSource は1つの要素に1回だけなので使い回す）
+  function streamFor(url) {
+    if (!streamEls[url]) {
+      const el = new Audio(url);
+      el.preload = 'auto';
+      el.addEventListener('ended', () => {
+        if (!playing || bgmStream !== streamEls[url]) return;
+        clearTimeout(streamGapTimer);
+        streamGapTimer = setTimeout(() => {
+          if (!playing || bgmStream !== streamEls[url]) return;
+          el.currentTime = 0;
+          el.play().catch(() => {});
+        }, STREAM_GAP * 1000);
+      });
+      const src = ctx.createMediaElementSource(el);
+      src.connect(bgmGain);
+      streamEls[url] = { el, url };
+    }
+    return streamEls[url];
+  }
+
   function startBgm() {
     if (playing || !settings.bgm || !ensure() || ctx.state !== 'running') return;
+    if (bgmStreamUrl) {
+      playing = true;
+      bgmStream = streamFor(bgmStreamUrl);
+      bgmStream.el.currentTime = 0;
+      bgmStream.el.play().catch(e => console.warn('BGMを鳴らせませんでした', e));
+      return;
+    }
     // 音声ファイルの BGM：最後まで行ったら、すき間なしで頭に戻ってくり返す
     if (bgmBuffer) {
       playing = true;
@@ -181,6 +215,8 @@ export function createSound() {
   }
   function stopBgm() {
     playing = false;
+    clearTimeout(streamGapTimer);
+    if (bgmStream) { bgmStream.el.pause(); bgmStream = null; }
     if (bgmSrc) { try { bgmSrc.stop(); } catch { /* 止まっている */ } bgmSrc = null; }
     if (timer) clearInterval(timer);
     timer = null;
@@ -376,10 +412,20 @@ export function createSound() {
     sfx,
     // BGM を切り替える：.json は楽譜の曲、それ以外（.m4a など）は音声ファイル
     //   一度読み込んだ曲は覚えておく。vol は曲ごとの音量の倍率（曲によって元の大きさが違うのを合わせる）
-    async useBgm({ url, vol = 1 }) {
+    //   stream：長い曲は全部を読み込まず、少しずつ読み込みながら鳴らす（最後まで行ったら1秒空けてくり返す）
+    async useBgm({ url, vol = 1, stream = false }) {
       bgmWant = url;
       stopBgm();
       try {
+        if (stream) {
+          if (!ensure()) return;
+          song = null; bgmBuffer = null; bgmStreamUrl = url;
+          songVol = vol;
+          bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol;
+          if (ctx.state === 'running') startBgm();
+          return;
+        }
+        bgmStreamUrl = null;
         if (!bgmCache[url]) {
           const r = await fetch(url);
           if (!r.ok) return;

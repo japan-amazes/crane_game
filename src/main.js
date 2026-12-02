@@ -509,7 +509,7 @@ async function boot() {
   // 起動したときは、前回のテーマに関係なく必ずデフォルトから始める（プレイ中の切り替えはできる）
   // テーマごとのBGM。vol は曲ごとの音量の倍率（キュートの曲と同じくらいの大きさに聞こえるようにそろえる）
   const THEME_BGM = {
-    royal: { url: './assets/music/game.m4a', vol: 4.29 },        // italian concerto（最後の2秒がフェードアウト）。元の音が小さいので大きくする
+    royal: { url: `./assets/music/game.m4a?v=${APP_VERSION}`, vol: 4.34, stream: true },   // italian concerto 第1楽章（約4分34秒）。元の音が小さいので大きくする。長いので少しずつ読み込みながら鳴らし、最後まで行ったら1秒空けてくり返す
     cool: { url: './assets/music/game_cool.m4a', vol: 0.69 },   // gay old time。元の音が大きいので小さくする
     cute: { url: './assets/music/bgm.json' }                     // ラッキーランプ・シャッフル（楽譜の曲）
   };

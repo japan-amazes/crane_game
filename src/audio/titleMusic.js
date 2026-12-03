@@ -50,7 +50,7 @@ export function startTitleMusic(titleEl, startBtn) {
   fetch(SRC)
     .then(r => r.arrayBuffer())
     .then(data => new Promise((ok, ng) => ctx.decodeAudioData(data, ok, ng)))
-    .then(b => { buffer = b; tryStart(); })
+    .then(b => { if (stopped) return; buffer = b; tryStart(); })   // START のあとに読み込み終わったら、持たずに捨てる
     .catch(e => console.warn('トップ画面の曲を読み込めませんでした', e));
 
   // Web版：START 以外のところを押したら流し始める
@@ -75,7 +75,14 @@ export function startTitleMusic(titleEl, startBtn) {
       gain.gain.cancelScheduledValues(t);
       gain.gain.setValueAtTime(gain.gain.value, t);
       gain.gain.linearRampToValueAtTime(0, t + FADE_OUT);
-      setTimeout(() => { try { if (src) src.stop(); } catch { /* 止まっている */ } ctx.close(); }, FADE_OUT * 1000 + 100);
+      // 消え終わったら、曲のデータと音の仕組みを完全に捨てる（展開した曲は約19MB。空いたメモリでクールの曲を読み込めるように）
+      setTimeout(() => {
+        try { if (src) src.stop(); } catch { /* 止まっている */ }
+        try { if (src) src.disconnect(); } catch { /* 切り離し済み */ }
+        src = null;
+        buffer = null;
+        ctx.close();
+      }, FADE_OUT * 1000 + 100);
     }
   };
 }

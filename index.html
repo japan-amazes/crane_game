@@ -768,33 +768,33 @@
 <script type="importmap">
 {
   "imports": {
-    "./src/audio/sound.js": "./src/audio/sound.js?v=20261203f",
-    "./src/audio/loopPlayer.js": "./src/audio/loopPlayer.js?v=20261203f",
-    "./src/game/storage.js": "./src/game/storage.js?v=20261203f",
-    "./src/game/playerName.js": "./src/game/playerName.js?v=20261203f",
-    "./src/ui/tutorial.js": "./src/ui/tutorial.js?v=20261203f",
-    "./src/game/missions.js": "./src/game/missions.js?v=20261203f",
-    "./src/audio/titleMusic.js": "./src/audio/titleMusic.js?v=20261203f",
-    "./src/game/chainRange.js": "./src/game/chainRange.js?v=20261203f",
-    "./src/game/items.js": "./src/game/items.js?v=20261203f",
-    "./src/game/prizeArt.js": "./src/game/prizeArt.js?v=20261203f",
-    "./src/game/prizes.js": "./src/game/prizes.js?v=20261203f",
-    "./src/game/progress.js": "./src/game/progress.js?v=20261203f",
-    "./src/machines/hook.js": "./src/machines/hook.js?v=20261203f",
-    "./src/machines/prizeShelf.js": "./src/machines/prizeShelf.js?v=20261203f",
-    "./src/physics/arm.js": "./src/physics/arm.js?v=20261203f",
-    "./src/physics/chain.js": "./src/physics/chain.js?v=20261203f",
-    "./src/physics/ring.js": "./src/physics/ring.js?v=20261203f",
-    "./src/physics/world.js": "./src/physics/world.js?v=20261203f",
-    "./src/render/cabinet.js": "./src/render/cabinet.js?v=20261203f",
-    "./src/render/royalGold.js": "./src/render/royalGold.js?v=20261203f",
-    "./src/render/royalStudy/mountRoyalStudy.js": "./src/render/royalStudy/mountRoyalStudy.js?v=20261203f",
-    "./src/render/royalStudy/royalExterior.js": "./src/render/royalStudy/royalExterior.js?v=20261203f",
-    "./src/render/royalStudy/royalInteriorReview.js": "./src/render/royalStudy/royalInteriorReview.js?v=20261203f",
-    "./src/render/scene.js": "./src/render/scene.js?v=20261203f",
-    "./src/ui/celebrate.js": "./src/ui/celebrate.js?v=20261203f",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=20261203f",
-    "./src/ui/screens.js": "./src/ui/screens.js?v=20261203f"
+    "./src/audio/sound.js": "./src/audio/sound.js?v=20261203g",
+    "./src/audio/loopPlayer.js": "./src/audio/loopPlayer.js?v=20261203g",
+    "./src/game/storage.js": "./src/game/storage.js?v=20261203g",
+    "./src/game/playerName.js": "./src/game/playerName.js?v=20261203g",
+    "./src/ui/tutorial.js": "./src/ui/tutorial.js?v=20261203g",
+    "./src/game/missions.js": "./src/game/missions.js?v=20261203g",
+    "./src/audio/titleMusic.js": "./src/audio/titleMusic.js?v=20261203g",
+    "./src/game/chainRange.js": "./src/game/chainRange.js?v=20261203g",
+    "./src/game/items.js": "./src/game/items.js?v=20261203g",
+    "./src/game/prizeArt.js": "./src/game/prizeArt.js?v=20261203g",
+    "./src/game/prizes.js": "./src/game/prizes.js?v=20261203g",
+    "./src/game/progress.js": "./src/game/progress.js?v=20261203g",
+    "./src/machines/hook.js": "./src/machines/hook.js?v=20261203g",
+    "./src/machines/prizeShelf.js": "./src/machines/prizeShelf.js?v=20261203g",
+    "./src/physics/arm.js": "./src/physics/arm.js?v=20261203g",
+    "./src/physics/chain.js": "./src/physics/chain.js?v=20261203g",
+    "./src/physics/ring.js": "./src/physics/ring.js?v=20261203g",
+    "./src/physics/world.js": "./src/physics/world.js?v=20261203g",
+    "./src/render/cabinet.js": "./src/render/cabinet.js?v=20261203g",
+    "./src/render/royalGold.js": "./src/render/royalGold.js?v=20261203g",
+    "./src/render/royalStudy/mountRoyalStudy.js": "./src/render/royalStudy/mountRoyalStudy.js?v=20261203g",
+    "./src/render/royalStudy/royalExterior.js": "./src/render/royalStudy/royalExterior.js?v=20261203g",
+    "./src/render/royalStudy/royalInteriorReview.js": "./src/render/royalStudy/royalInteriorReview.js?v=20261203g",
+    "./src/render/scene.js": "./src/render/scene.js?v=20261203g",
+    "./src/ui/celebrate.js": "./src/ui/celebrate.js?v=20261203g",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=20261203g",
+    "./src/ui/screens.js": "./src/ui/screens.js?v=20261203g"
   }
 }
 </script>
@@ -805,7 +805,7 @@
     const { initStorage } = await import('./src/game/storage.js');
     await Promise.race([initStorage(), new Promise(r => setTimeout(r, 2000))]);
   } catch (e) { console.warn('保存場所の読み込みに失敗（そのまま始める）', e); }
-  await import('./src/main.js?v=20261203f');
+  await import('./src/main.js?v=20261203g');
 </script>
 </body>
 </html>

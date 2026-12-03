@@ -4,7 +4,7 @@
 // ・ゲームの効果音とは別に、この曲専用の音の仕組み（AudioContext）を使う（トップ画面の曲と同じ考え方）
 // ・曲は最初に1回だけ読み込んで覚えておく。ファイル全体をそのままくり返す
 // ・止めるときは、曲を止めて切り離し、専用の音の仕組みも止める（ためてある音が残らないように）
-// ・別のアプリに切り替えている間は止めておき、戻ったら鳴らしていた曲だけ再開する
+// ・別のアプリに切り替えたときは reset() で専用の音の仕組みを閉じる（読み込んだ曲は残す）。次に鳴らすときに作り直す
 // =============================================================
 // 確認用（一時的）：エラーを短い文字にする
 function errText(e) { return e ? ((e.name || '') + ' ' + (e.message || e)).trim() : 'エラー内容なし'; }
@@ -24,10 +24,6 @@ export function createLoopPlayer(url) {
     gain = ctx.createGain();
     gain.gain.value = vol;
     gain.connect(ctx.destination);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) ctx.suspend();
-      else if (want) ctx.resume();
-    });
     return ctx;
   }
 
@@ -76,6 +72,17 @@ export function createLoopPlayer(url) {
         src = null;
       }
       if (ctx && ctx.state === 'running') ctx.suspend();
+    },
+    // 専用の音の仕組みを閉じる（読み込んだ曲は残す）。次の play() で新しく作り直す
+    reset() {
+      want = false;
+      if (src) {
+        try { src.stop(); } catch { /* 止まっている */ }
+        try { src.disconnect(); } catch { /* 切り離し済み */ }
+        src = null;
+      }
+      if (ctx) { try { ctx.close(); } catch { /* 閉じ済み */ } }
+      ctx = null; gain = null;
     },
     // 音の仕組みが止まっていたら動かす（画面に触れたときに呼ぶ）
     resume() { if (want && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); },

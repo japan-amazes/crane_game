@@ -442,8 +442,9 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
       <div class="set-sec"><b>効果音</b>${snd('sfx', '効果音')}</div>
       <div class="set-ver">版 ${window.__appVersion || ''}　${screenInfo()}</div>
       <div class="set-ver" style="text-align:left;opacity:0.9">${escapeHtml(window.__bgmStatus ? window.__bgmStatus() : '')}</div>
+      <div class="set-sec"><b>戻ったときの動き（テスト用・仮）</b>${seg('resumeMode', 'resume', [['A', 'A：音を作り直す'], ['B', 'B：オープニングへ']])}</div>
       <div class="set-ver"><a href="./looptest.html" style="color:inherit">ループテスト（仮）</a></div>`);
-    for (const [key, attr] of [['theme', 'theme'], ['camDistance', 'dist'], ['statusShow', 'stat']]) {
+    for (const [key, attr] of [['theme', 'theme'], ['camDistance', 'dist'], ['statusShow', 'stat'], ['resumeMode', 'resume']]) {
       const btns = root.querySelectorAll(`[data-${attr}]`);
       btns.forEach(b => b.addEventListener('click', () => {
         st[key] = key === 'camDistance' ? Number(b.dataset[attr]) : key === 'statusShow' ? b.dataset[attr] === 'true' : b.dataset[attr];

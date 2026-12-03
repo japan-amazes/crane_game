@@ -276,6 +276,8 @@ export function createProgress(stageTotal) {
       st.credits--; save();
       return true;
     },
+    // プレイ中にゲームが終了されたとき：使ったクレジットを返す（上限を超えても返す）
+    refundCredit() { refreshCredits(); st.credits++; save(); },
     addCredit(n = 1) { refreshCredits(); const added = capAdd(n); save(); return added; },
     // 上限に届いていて、足しても増えないとき true
     get creditsFull() { refreshCredits(); return st.credits >= regenMax(); },

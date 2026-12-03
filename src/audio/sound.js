@@ -94,11 +94,10 @@ export function createSound() {
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // 音を出せる状態になったら BGM を始める
-    ctx.addEventListener('statechange', () => { if (ctx.state === 'running') startBgm(); });
-    document.addEventListener('visibilitychange', () => {
-      if (!ctx) return;
-      if (document.hidden) ctx.suspend(); else ctx.resume();
-    });
+    const c = ctx;
+    ctx.addEventListener('statechange', () => { if (ctx === c && c.state === 'running') startBgm(); });
+    // 別のアプリに切り替えたとき・戻ったときは、main.js が closeAll()・restore() を呼ぶ
+    //   （iPhone では止めて再開させると無音のままになる不具合があるので、止めずに閉じて作り直す）
     return ctx;
   }
 
@@ -441,6 +440,30 @@ export function createSound() {
     window.addEventListener(ev, unlock, { capture: true, passive: true });
   }
 
+  // バックグラウンドに入るとき：音の仕組みを全部閉じる（読み込み済みの曲のデータは残す）
+  function closeAll() {
+    stopBgm();
+    // 少しずつ読み込みながら鳴らす曲の再生部分は、閉じる音の仕組みにつながっているので捨てる（戻ったら作り直す）
+    for (const k in streamEls) {
+      const el = streamEls[k].el;
+      try { el.pause(); el.removeAttribute('src'); el.load(); } catch { /* 無視 */ }
+      delete streamEls[k];
+    }
+    for (const k in loopPlayers) loopPlayers[k].reset();
+    if (ctx) {
+      try { ctx.close(); } catch { /* 閉じ済み */ }
+      ctx = null; master = null; bgmGain = null; sfxGain = null; fxOut = null; fxVerb = null; noiseBuf = null;
+    }
+  }
+  // 戻ったとき：新しい音の仕組みを作り、今のテーマの曲を頭から鳴らす（Web 版で音を出せないときは、画面に触れたときに鳴る）
+  function restore() {
+    if (!ensure()) return;
+    bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol;
+    if (ctx.state === 'running') startBgm();
+    else ctx.resume().catch(() => { /* 画面に触れたときにやり直す */ });
+    if (ownUrl) startBgm();
+  }
+
   function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch { /* 保存できない環境 */ } }
 
   return {
@@ -493,6 +516,8 @@ export function createSound() {
         if (ctx.state === 'running') startBgm();
       } catch (e) { console.warn('BGMを読み込めませんでした', e); }
     },
+    closeAll,
+    restore,
     setBgm(on) { settings.bgm = on; save(); if (on) { unlock(); } else stopBgm(); },
     setSfx(on) { settings.sfx = on; save(); },
     // 音量（0〜1）

@@ -529,6 +529,7 @@ async function boot() {
   // ---- クレジット ----
   // 1回のプレイ（はずれ後に続ける場合も）で1クレジット。①を押したときに使う
   let paid = false;          // このプレイの分はもう使ったか
+  let creditSpent = false;   // このプレイでクレジットを1つ使ったか（結果が出るまで。プレイ中にゲームが終了されたら返すため）
   const hud = document.getElementById('hud');
   // 次の回復までの残り時間（10以上・無制限のときは出さない）
   function regenText(unl) {
@@ -645,6 +646,7 @@ async function boot() {
       return false;
     }
     paid = true;
+    creditSpent = !training && !debug.unlimited;
     showHud();
     return true;
   }
@@ -667,10 +669,11 @@ async function boot() {
   applyStatusShow();
   function openSettings() {
     screens.showSettings({
-      theme, camDistance, statusShow,
+      theme, camDistance, statusShow, resumeMode,
       bgm: sound.settings.bgm, sfx: sound.settings.sfx, bgmVol: sound.settings.bgmVol, sfxVol: sound.settings.sfxVol
     }, {
       theme: t => applyTheme(t, true),
+      resumeMode: m => { resumeMode = m; try { localStorage.setItem(RESUME_KEY, m); } catch { /* 保存できない環境 */ } },
       camDistance: v => {
         camDistance = v;
         try { localStorage.setItem(CAMDIST_KEY, String(v)); } catch { /* 保存できない環境 */ }
@@ -688,6 +691,46 @@ async function boot() {
     });
   }
   document.getElementById('btnSettings').addEventListener('click', openSettings);
+
+  // ---- バックグラウンドから戻ったとき ----
+  // iPhone のアプリでは、音の仕組みを止めて再開させると、戻ったあと音が一切鳴らなくなる不具合がある。試す案を2つ用意（設定の画面で切り替える。仮）
+  //   A：バックグラウンドに入ったら音の仕組みを全部閉じ、戻ったら作り直して今のテーマの曲を頭から鳴らす（プレイはそのまま続く）
+  //   B：戻ったら、アプリを最初から読み込み直す（オープニング画面から）。アプリ版だけ（Web 版は A と同じ）
+  //      プレイ中（クレジットを使って、結果が出る前）だったら、クレジットを返して、次に START を押したときにお知らせを出す
+  const RESUME_KEY = 'crane.resumeMode.v1';
+  const REFUND_KEY = 'crane.refundNotice.v1';
+  const IS_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  let resumeMode = 'A';
+  try { if (localStorage.getItem(RESUME_KEY) === 'B') resumeMode = 'B'; } catch { /* 保存できない環境 */ }
+  let reloadOnReturn = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      sound.closeAll();
+      if (resumeMode === 'B' && IS_APP) {
+        reloadOnReturn = true;
+        // 戻らずにアプリが終了されても返せるように、バックグラウンドに入った時点で返しておく
+        if (creditSpent) {
+          creditSpent = false;
+          progress.refundCredit();
+          try { localStorage.setItem(REFUND_KEY, '1'); } catch { /* 保存できない環境 */ }
+        }
+      }
+      return;
+    }
+    if (reloadOnReturn) { location.reload(); return; }
+    sound.restore();
+  });
+  // クレジットを返したときのお知らせ（START を押してゲーム画面になったとき）
+  titleDone.then(() => {
+    let pending = false;
+    try { pending = localStorage.getItem(REFUND_KEY) === '1'; } catch { /* 保存できない環境 */ }
+    if (!pending) return;
+    try { localStorage.removeItem(REFUND_KEY); } catch { /* 保存できない環境 */ }
+    setTimeout(() => {
+      screens.showNotice('前回プレイ中にゲームが終了されたのでクレジットを返却しました', () => showHud());
+      showHud();
+    }, 700);
+  });
 
   // ユーザー名：初めて START を押してプレイ画面に切り替わったときに1回だけ聞く（「あとで」なら付与した名前のまま）
   //   そのあと、チュートリアルがまだならチュートリアルを始める
@@ -900,6 +943,7 @@ async function boot() {
     view.setRound(round);
     showStageLabel();
     paid = false;
+    creditSpent = false;
     acc = 0;
     showResult(null);
     setStatus();
@@ -946,6 +990,7 @@ async function boot() {
   let lastWin = null;   // 獲得したときの記録（結果画面に出す）
   let refunded = false; // はずれでリトライ券が効いた
   function onPhase(next) {
+    if (next === PHASE.DONE) creditSpent = false;   // 結果が出たら、そのプレイは終わり（返さない）
     if (next === PHASE.DONE) {
       refunded = !training && round.result !== 'win' && paid && !debug.unlimited && progress.refundRetry();
       if (training) lastWin = round.result === 'win' ? { training: true, item: prize } : null;   // 特訓モード：記録しない

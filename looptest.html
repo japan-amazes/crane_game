@@ -20,6 +20,7 @@
 </head>
 <body>
 <h1>ループテスト（クールの曲）</h1>
+<div class="row"><button id="bBack">ゲームに戻る</button></div>
 <div class="row">
   <button id="bPlay">再生</button>
   <button id="bStop">停止</button>
@@ -162,6 +163,7 @@
   $('bPlay').onclick = play;
   $('bStop').onclick = () => stop();
   $('bOther').onclick = other;
+  $('bBack').onclick = () => { stop(true); if (ctx) ctx.close(); location.href = './index.html'; };
   for (const [id, m] of [['mA', 'A'], ['mB', 'B']]) {
     $(id).onclick = () => {
       mode = m;

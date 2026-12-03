@@ -11,7 +11,7 @@ const root = join(here, '..', '..');   // リポジトリのいちばん上
 const www = join(here, '..', 'www');
 
 // アプリに入れるもの（app/ や .git などは入れない）
-const ITEMS = ['index.html', 'manifest.webmanifest', 'src', 'assets', 'presets', 'vendor'];
+const ITEMS = ['index.html', 'looptest.html', 'manifest.webmanifest', 'src', 'assets', 'presets', 'vendor'];
 
 rmSync(www, { recursive: true, force: true });
 mkdirSync(www, { recursive: true });

@@ -40,6 +40,7 @@ export function createSound() {
 
   let ctx = null, master = null, bgmGain = null, sfxGain = null;
   let bgmStreamUrl = null;   // 長い曲（stream）のとき、その URL
+  let bgmStreamGap = 1.0;    // 長い曲（stream）で、最後まで行ってから頭に戻るまでの秒数
   let fxOut = null, fxVerb = null;   // カードパックの音用（左右の広がり・残響・音割れ防止つき）
   const waves = {};
   let noiseBuf = null;
@@ -137,7 +138,8 @@ export function createSound() {
       return { wave: tr.wave || 'pulse25', volume: tr.volume ?? 0.3, gate: tr.gate ?? 0.85, events };
     });
     // swing：跳ね具合（0＝跳ねない。0.33で3連符のシャッフル）。swingUnit マスごとの裏拍を遅らせる
-    song = { stepSec, totalSteps, tracks, swing: json.swing || 0, swingUnit: json.swingUnit || 2 };
+    // 読み込んだ曲を返すだけ（今の曲 song には入れない。切り替えの途中で別の曲が鳴らないように）
+    return { stepSec, totalSteps, tracks, swing: json.swing || 0, swingUnit: json.swingUnit || 2 };
   }
 
   function schedule() {
@@ -163,8 +165,7 @@ export function createSound() {
 
   // 長い曲（stream）：全部をメモリに広げず、<audio> で少しずつ読み込みながら鳴らす（iPhone でメモリを使いすぎないように）
   //   音量は Web Audio の bgmGain を通して変える（iPhone では <audio> の音量を変えられないため）
-  //   最後まで行ったら、STREAM_GAP 秒空けて頭からくり返す
-  const STREAM_GAP = 1.0;
+  //   最後まで行ったら、bgmStreamGap 秒空けて頭からくり返す（ふつうは1秒）
   let bgmStream = null, streamGapTimer = null;   // bgmStream：{ el, url }
   const streamEls = {};   // url → { el }（createMediaElementSource は1つの要素に1回だけなので使い回す）
   function streamFor(url) {
@@ -178,7 +179,7 @@ export function createSound() {
           if (!playing || bgmStream !== streamEls[url]) return;
           el.currentTime = 0;
           el.play().catch(() => {});
-        }, STREAM_GAP * 1000);
+        }, bgmStreamGap * 1000);
       });
       const src = ctx.createMediaElementSource(el);
       src.connect(bgmGain);
@@ -193,7 +194,12 @@ export function createSound() {
       playing = true;
       bgmStream = streamFor(bgmStreamUrl);
       bgmStream.el.currentTime = 0;
-      bgmStream.el.play().catch(e => console.warn('BGMを鳴らせませんでした', e));
+      const st = bgmStream;
+      // 鳴らせなかったら「鳴っていない」に戻す（次のタップでもう一度鳴らす）
+      st.el.play().catch(e => {
+        console.warn('BGMを鳴らせませんでした', e);
+        if (bgmStream === st) { playing = false; bgmStream = null; }
+      });
       return;
     }
     // 音声ファイルの BGM：最後まで行ったら、すき間なしで頭に戻ってくり返す
@@ -416,20 +422,21 @@ export function createSound() {
     async useBgm({ url, vol = 1, stream = false }) {
       bgmWant = url;
       stopBgm();
+      // 前の曲はすぐに消す（読み込み中や失敗したときに、前の曲が鳴り出さないように）
+      song = null; bgmBuffer = null; bgmStreamUrl = null;
       try {
         if (stream) {
           if (!ensure()) return;
-          song = null; bgmBuffer = null; bgmStreamUrl = url;
+          bgmStreamUrl = url; bgmStreamGap = 1.0;
           songVol = vol;
           bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol;
           if (ctx.state === 'running') startBgm();
           return;
         }
-        bgmStreamUrl = null;
         if (!bgmCache[url]) {
           const r = await fetch(url);
-          if (!r.ok) return;
-          if (url.endsWith('.json')) { loadSong(await r.json()); bgmCache[url] = { song }; }
+          if (!r.ok) throw new Error('読み込み失敗 ' + r.status);
+          if (url.endsWith('.json')) { bgmCache[url] = { song: loadSong(await r.json()) }; }
           else {
             if (!ensure()) return;
             const data = await r.arrayBuffer();
@@ -444,7 +451,18 @@ export function createSound() {
         songVol = vol;
         bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol;
         if (ctx.state === 'running') startBgm();
-      } catch (e) { console.warn('BGMを読み込めませんでした', e); }
+      } catch (e) {
+        console.warn('BGMを読み込めませんでした', e);
+        // 音声ファイル（.m4a など）が読み込めなかったら、デフォルトの曲と同じ方法（少しずつ読み込みながら鳴らす）で鳴らし直す
+        //   こちらは最後まで行ったら、すき間なしで頭に戻ってくり返す
+        if (bgmWant !== url || url.endsWith('.json') || !ensure()) return;
+        stopBgm();
+        song = null; bgmBuffer = null;
+        bgmStreamUrl = url; bgmStreamGap = 0;
+        songVol = vol;
+        bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol;
+        if (ctx.state === 'running') startBgm();
+      }
     },
     setBgm(on) { settings.bgm = on; save(); if (on) { unlock(); } else stopBgm(); },
     setSfx(on) { settings.sfx = on; save(); },

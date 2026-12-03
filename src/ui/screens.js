@@ -435,7 +435,7 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     open(`
       <div class="m-head"><b>⚙ 設定</b><button class="m-x" data-close>×</button></div>
       <div class="set-sec"><b>ユーザー名</b><div class="set-name"><span>${escapeHtml(progress.name)}</span><button data-name>変更</button></div></div>
-      <div class="set-sec"><b>見た目のテーマ</b>${seg('theme', 'theme', [['royal', 'デフォルト'], ['cute', 'キュート'], ['cool', 'クール']])}</div>
+      <div class="set-sec"><b>見た目のテーマ</b>${seg('theme', 'theme', [['royal', 'ロイヤル'], ['cute', 'キュート'], ['cool', 'クール']])}</div>
       <div class="set-sec"><b>カメラの距離（ノーマル）</b>${seg('camDistance', 'dist', [[0, '全体'], [1, '中'], [2, '近い']])}</div>
       <div class="set-sec"><b>ステータス表示</b>${seg('statusShow', 'stat', [[true, 'ON'], [false, 'OFF']])}</div>
       <div class="set-sec"><b>BGM</b>${snd('bgm', '♪ BGM')}</div>

@@ -38,8 +38,11 @@ export function createLoopPlayer(url) {
       loading = (async () => {
         loadState = '取得中';
         const r = await fetch(url);
-        if (!r.ok) throw new Error('取得失敗 ' + r.status);
+        // アプリ版では、中に入っている音声ファイルを読むと、成功しても番号（status）が 0 で返る。
+        //   なので番号では判断せず、エラーの番号（400 以上）のときと、中身が空のときだけ失敗にする
+        if (r.status >= 400) throw new Error('取得失敗 ' + r.status);
         const data = await r.arrayBuffer();
+        if (!data.byteLength) throw new Error('取得失敗（中身が空） ' + r.status);
         loadState = '展開中(' + data.byteLength + 'B)';
         return await new Promise((ok, ng) => ctx.decodeAudioData(data, ok, ng));
       })();

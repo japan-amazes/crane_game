@@ -473,11 +473,13 @@ export function createSound() {
         }
         if (!bgmCache[url]) {
           const r = await fetch(url);
-          if (!r.ok) throw new Error('読み込み失敗 ' + r.status);
+          // アプリ版では、中に入っている音声ファイルを読むと、成功しても番号（status）が 0 で返る。エラーの番号（400 以上）のときだけ失敗にする
+          if (r.status >= 400) throw new Error('読み込み失敗 ' + r.status);
           if (url.endsWith('.json')) { bgmCache[url] = { song: loadSong(await r.json()) }; }
           else {
             if (!ensure()) return;
             const data = await r.arrayBuffer();
+            if (!data.byteLength) throw new Error('読み込み失敗（中身が空） ' + r.status);
             bgmCache[url] = { buffer: await new Promise((ok, ng) => ctx.decodeAudioData(data, ok, ng)) };
           }
         }

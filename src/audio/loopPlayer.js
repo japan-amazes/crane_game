@@ -6,10 +6,15 @@
 // ・止めるときは、曲を止めて切り離し、専用の音の仕組みも止める（ためてある音が残らないように）
 // ・別のアプリに切り替えている間は止めておき、戻ったら鳴らしていた曲だけ再開する
 // =============================================================
+// 確認用（一時的）：エラーを短い文字にする
+function errText(e) { return e ? ((e.name || '') + ' ' + (e.message || e)).trim() : 'エラー内容なし'; }
+
 export function createLoopPlayer(url) {
   let ctx = null, gain = null, buffer = null, loading = null, src = null;
   let want = false;   // 鳴らしたい状態か（止めたら false）
   let vol = 1;
+  let loadState = 'まだ';   // 確認用（一時的）：読み込みの結果
+  let lastErr = '';          // 確認用（一時的）：最後に起きたエラー
 
   function ensure() {
     if (ctx) return ctx;
@@ -31,13 +36,17 @@ export function createLoopPlayer(url) {
     if (buffer) return buffer;
     if (!loading) {
       loading = (async () => {
+        loadState = '取得中';
         const r = await fetch(url);
-        if (!r.ok) throw new Error('読み込み失敗 ' + r.status);
+        if (!r.ok) throw new Error('取得失敗 ' + r.status);
         const data = await r.arrayBuffer();
+        loadState = '展開中(' + data.byteLength + 'B)';
         return await new Promise((ok, ng) => ctx.decodeAudioData(data, ok, ng));
       })();
     }
-    try { buffer = await loading; } finally { loading = null; }
+    try { buffer = await loading; loadState = '成功'; }
+    catch (e) { loadState = '失敗'; lastErr = errText(e); throw e; }
+    finally { loading = null; }
     return buffer;
   }
 
@@ -46,14 +55,14 @@ export function createLoopPlayer(url) {
     async play() {
       want = true;
       if (!ensure()) return;
-      if (ctx.state !== 'running') ctx.resume().catch(() => { /* 次の操作でやり直す */ });
+      if (ctx.state !== 'running') ctx.resume().catch(e => { lastErr = 'resume ' + errText(e); });
       try { await load(); } catch (e) { console.warn('曲を読み込めませんでした', url, e); return; }
       if (!want || src) return;   // 読み込んでいる間に止められた／もう鳴っている
       src = ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
       src.connect(gain);
-      src.start(0);
+      try { src.start(0); } catch (e) { lastErr = 'start ' + errText(e); }
     },
     // 止める
     stop() {
@@ -67,6 +76,10 @@ export function createLoopPlayer(url) {
     },
     // 音の仕組みが止まっていたら動かす（画面に触れたときに呼ぶ）
     resume() { if (want && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); },
-    setVolume(v) { vol = v; if (gain) gain.gain.value = v; }
+    setVolume(v) { vol = v; if (gain) gain.gain.value = v; },
+    // 確認用（一時的）：今の状態
+    status() {
+      return `読込:${loadState} 仕組み:${ctx ? ctx.state : 'なし'} 再生:${src ? '中' : 'なし'} 希望:${want ? '鳴らす' : '止める'} 音量:${vol.toFixed(2)}${lastErr ? ' エラー:' + lastErr : ''}`;
+    }
   };
 }

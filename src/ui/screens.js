@@ -441,6 +441,7 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
       <div class="set-sec"><b>BGM</b>${snd('bgm', '♪ BGM')}</div>
       <div class="set-sec"><b>効果音</b>${snd('sfx', '効果音')}</div>
       <div class="set-ver">版 ${window.__appVersion || ''}　${screenInfo()}</div>
+      <div class="set-ver" style="text-align:left;opacity:0.9">${escapeHtml(window.__bgmStatus ? window.__bgmStatus() : '')}</div>
       <div class="set-ver"><a href="./looptest.html" style="color:inherit">ループテスト（仮）</a></div>`);
     for (const [key, attr] of [['theme', 'theme'], ['camDistance', 'dist'], ['statusShow', 'stat']]) {
       const btns = root.querySelectorAll(`[data-${attr}]`);

@@ -45,6 +45,8 @@ export function createSound() {
   // own：ブランクなしでループさせる曲は、専用の部品（loopPlayer.js）で鳴らす。今その曲を使っていれば、その URL
   let ownUrl = null;
   const loopPlayers = {};   // url → 部品
+  // 確認用（一時的）：クールの曲の部品の状態（設定の画面に出す）
+  window.__bgmStatus = () => Object.keys(loopPlayers).length ? Object.values(loopPlayers).map(p => p.status()).join(' / ') + ` bgm:${settings.bgm ? 'オン' : 'オフ'} playing:${playing}` : 'クール未使用';
   const MASTER_VOL = 0.6;   // 全体の音量（master と同じ）。専用の部品はゲームの音の仕組みを通らないので、ここで掛ける
   let fxOut = null, fxVerb = null;   // カードパックの音用（左右の広がり・残響・音割れ防止つき）
   const waves = {};

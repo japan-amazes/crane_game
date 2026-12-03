@@ -34,20 +34,24 @@ export function parseTrack(text) {
   return { events: out, total: step };
 }
 
+import { createLoopPlayer } from './loopPlayer.js';
+
 export function createSound() {
   let settings = { bgm: true, sfx: true, bgmVol: 1, sfxVol: 1 };   // bgmVol・sfxVol：設定画面の音量（0〜1）
   try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch { /* 保存できない環境 */ }
 
   let ctx = null, master = null, bgmGain = null, sfxGain = null;
   let bgmStreamUrl = null;   // 長い曲（stream）のとき、その URL
-  let bgmStreamGap = 1.0;    // 長い曲（stream）で、最後まで行ってから頭に戻るまでの秒数
+  // own：ブランクなしでループさせる曲は、専用の部品（loopPlayer.js）で鳴らす。今その曲を使っていれば、その URL
+  let ownUrl = null;
+  const loopPlayers = {};   // url → 部品
+  const MASTER_VOL = 0.6;   // 全体の音量（master と同じ）。専用の部品はゲームの音の仕組みを通らないので、ここで掛ける
   let fxOut = null, fxVerb = null;   // カードパックの音用（左右の広がり・残響・音割れ防止つき）
   const waves = {};
   let noiseBuf = null;
   let song = null;          // { stepSec, totalSteps, swing, swingUnit, tracks: [{ wave, volume, events }] }
   let bgmBuffer = null;     // 音声ファイルの BGM（m4a など）。あるときは楽譜の曲の代わりにこれを流す
   let bgmSrc = null;
-  let bgmLoop = null;       // 音声ファイルの BGM のくり返しの範囲 { start, end }（秒）。null なら全体をくり返す
   const bgmCache = {};      // 読み込んだ曲（url ごと）
   let bgmWant = null;       // 今流したい曲の url
   const BGM_VOLUME = 0.45;  // BGM 全体の音量
@@ -166,7 +170,8 @@ export function createSound() {
 
   // 長い曲（stream）：全部をメモリに広げず、<audio> で少しずつ読み込みながら鳴らす（iPhone でメモリを使いすぎないように）
   //   音量は Web Audio の bgmGain を通して変える（iPhone では <audio> の音量を変えられないため）
-  //   最後まで行ったら、bgmStreamGap 秒空けて頭からくり返す（ふつうは1秒）
+  //   最後まで行ったら、STREAM_GAP 秒空けて頭からくり返す
+  const STREAM_GAP = 1.0;
   let bgmStream = null, streamGapTimer = null;   // bgmStream：{ el, url }
   const streamEls = {};   // url → { el }（createMediaElementSource は1つの要素に1回だけなので使い回す）
   function streamFor(url) {
@@ -180,7 +185,7 @@ export function createSound() {
           if (!playing || bgmStream !== streamEls[url]) return;
           el.currentTime = 0;
           el.play().catch(() => {});
-        }, bgmStreamGap * 1000);
+        }, STREAM_GAP * 1000);
       });
       const src = ctx.createMediaElementSource(el);
       src.connect(bgmGain);
@@ -189,23 +194,20 @@ export function createSound() {
     return streamEls[url];
   }
 
-  // くり返しの範囲を決める：曲の本当の長さ（loopLen 秒）が分かっているとき、
-  //   頭に付いた無音（m4a の仕組みで付くことがある。0.1秒まで）を飛ばし、そこから loopLen 秒で頭に戻す（ブランクなしでくり返す）
-  function findLoop(buffer, loopLen) {
-    if (!loopLen) return null;
-    const sr = buffer.sampleRate, lim = Math.min(buffer.length, Math.floor(sr * 0.1));
-    let first = lim;
-    for (let c = 0; c < buffer.numberOfChannels; c++) {
-      const d = buffer.getChannelData(c);
-      for (let i = 0; i < first; i++) if (Math.abs(d[i]) > 0.002) { first = i; break; }
-    }
-    if (first >= lim) first = 0;   // 0.1秒まで無音なら、無音を飛ばさない
-    const start = first / sr;
-    return { start, end: Math.min(start + loopLen, buffer.duration) };
-  }
+  // 専用の部品の音量（ゲームの BGM と同じ計算）
+  function ownVolume() { return BGM_VOLUME * songVol * settings.bgmVol * MASTER_VOL; }
 
   function startBgm() {
-    if (playing || !settings.bgm || !ensure() || ctx.state !== 'running') return;
+    if (playing || !settings.bgm) return;
+    // ブランクなしでループさせる曲：専用の部品で鳴らす
+    if (ownUrl) {
+      playing = true;
+      const lp = loopPlayers[ownUrl];
+      lp.setVolume(ownVolume());
+      lp.play();
+      return;
+    }
+    if (!ensure() || ctx.state !== 'running') return;
     if (bgmStreamUrl) {
       playing = true;
       bgmStream = streamFor(bgmStreamUrl);
@@ -224,9 +226,8 @@ export function createSound() {
       bgmSrc = ctx.createBufferSource();
       bgmSrc.buffer = bgmBuffer;
       bgmSrc.loop = true;
-      if (bgmLoop) { bgmSrc.loopStart = bgmLoop.start; bgmSrc.loopEnd = bgmLoop.end; }
       bgmSrc.connect(bgmGain);
-      bgmSrc.start(ctx.currentTime + 0.05, bgmLoop ? bgmLoop.start : 0);
+      bgmSrc.start(ctx.currentTime + 0.05);
       return;
     }
     if (!song || !song.totalSteps) return;
@@ -239,6 +240,8 @@ export function createSound() {
   function stopBgm() {
     playing = false;
     clearTimeout(streamGapTimer);
+    // 専用の部品で鳴らしている曲も止める
+    for (const k in loopPlayers) loopPlayers[k].stop();
     // 少しずつ読み込みながら鳴らす曲は、今の曲だけでなく全部止める（止めそこねた曲が残らないように）
     for (const k in streamEls) { try { streamEls[k].el.pause(); } catch { /* 止まっている */ } }
     bgmStream = null;
@@ -419,6 +422,7 @@ export function createSound() {
 
   // 最初の操作で音を使えるようにする（スマホの決まり）
   function unlock() {
+    if (ownUrl && loopPlayers[ownUrl]) loopPlayers[ownUrl].resume();
     if (!ensure()) return;
     if (ctx.state === 'running') { startBgm(); return; }
     // 無音をごく短く鳴らす（iPhone で音を出せる状態にする定番の方法）
@@ -443,15 +447,23 @@ export function createSound() {
     // BGM を切り替える：.json は楽譜の曲、それ以外（.m4a など）は音声ファイル
     //   一度読み込んだ曲は覚えておく。vol は曲ごとの音量の倍率（曲によって元の大きさが違うのを合わせる）
     //   stream：長い曲は全部を読み込まず、少しずつ読み込みながら鳴らす（最後まで行ったら1秒空けてくり返す）
-    async useBgm({ url, vol = 1, stream = false, loopLen = 0 }) {
+    //   own：ブランクなしでループさせる曲。専用の部品（loopPlayer.js）で鳴らす
+    async useBgm({ url, vol = 1, stream = false, own = false }) {
       bgmWant = url;
       stopBgm();
       // 前の曲はすぐに消す（読み込み中や失敗したときに、前の曲が鳴り出さないように）
-      song = null; bgmBuffer = null; bgmStreamUrl = null; bgmLoop = null;
+      song = null; bgmBuffer = null; bgmStreamUrl = null; ownUrl = null;
+      if (own) {
+        if (!loopPlayers[url]) loopPlayers[url] = createLoopPlayer(url);
+        ownUrl = url;
+        songVol = vol;
+        startBgm();
+        return;
+      }
       try {
         if (stream) {
           if (!ensure()) return;
-          bgmStreamUrl = url; bgmStreamGap = 1.0;
+          bgmStreamUrl = url;
           songVol = vol;
           bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol;
           if (ctx.state === 'running') startBgm();
@@ -471,28 +483,20 @@ export function createSound() {
         stopBgm();
         song = bgmCache[url].song || null;
         bgmBuffer = bgmCache[url].buffer || null;
-        bgmLoop = bgmBuffer ? findLoop(bgmBuffer, loopLen) : null;
         if (!ensure()) return;
         songVol = vol;
         bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol;
         if (ctx.state === 'running') startBgm();
-      } catch (e) {
-        console.warn('BGMを読み込めませんでした', e);
-        // 音声ファイル（.m4a など）が読み込めなかったら、デフォルトの曲と同じ方法（少しずつ読み込みながら鳴らす）で鳴らし直す
-        //   こちらは最後まで行ったら、すき間なしで頭に戻ってくり返す
-        if (bgmWant !== url || url.endsWith('.json') || !ensure()) return;
-        stopBgm();
-        song = null; bgmBuffer = null;
-        bgmStreamUrl = url; bgmStreamGap = 0;
-        songVol = vol;
-        bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol;
-        if (ctx.state === 'running') startBgm();
-      }
+      } catch (e) { console.warn('BGMを読み込めませんでした', e); }
     },
     setBgm(on) { settings.bgm = on; save(); if (on) { unlock(); } else stopBgm(); },
     setSfx(on) { settings.sfx = on; save(); },
     // 音量（0〜1）
-    setBgmVol(v) { settings.bgmVol = v; save(); if (bgmGain) bgmGain.gain.value = BGM_VOLUME * songVol * v; },
+    setBgmVol(v) {
+      settings.bgmVol = v; save();
+      if (bgmGain) bgmGain.gain.value = BGM_VOLUME * songVol * v;
+      if (ownUrl && loopPlayers[ownUrl]) loopPlayers[ownUrl].setVolume(ownVolume());
+    },
     setSfxVol(v) { settings.sfxVol = v; save(); if (sfxGain) sfxGain.gain.value = SFX_VOLUME * v; }
   };
 }

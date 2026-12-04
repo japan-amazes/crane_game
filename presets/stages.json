@@ -6,11 +6,11 @@
   "starCycle": 5,
   "hangLength": 24,
   "dropTiltByStar": [
-    60,
+    0,
     60,
     45,
     45,
-    0
+    60
   ],
   "boardFrictionByRound": [
     [

@@ -669,11 +669,10 @@ async function boot() {
   applyStatusShow();
   function openSettings() {
     screens.showSettings({
-      theme, camDistance, statusShow, resumeMode,
+      theme, camDistance, statusShow,
       bgm: sound.settings.bgm, sfx: sound.settings.sfx, bgmVol: sound.settings.bgmVol, sfxVol: sound.settings.sfxVol
     }, {
       theme: t => applyTheme(t, true),
-      resumeMode: m => { resumeMode = m; try { localStorage.setItem(RESUME_KEY, m); } catch { /* 保存できない環境 */ } },
       camDistance: v => {
         camDistance = v;
         try { localStorage.setItem(CAMDIST_KEY, String(v)); } catch { /* 保存できない環境 */ }
@@ -693,20 +692,18 @@ async function boot() {
   document.getElementById('btnSettings').addEventListener('click', openSettings);
 
   // ---- バックグラウンドから戻ったとき ----
-  // iPhone のアプリでは、音の仕組みを止めて再開させると、戻ったあと音が一切鳴らなくなる不具合がある。試す案を2つ用意（設定の画面で切り替える。仮）
-  //   A：バックグラウンドに入ったら音の仕組みを全部閉じ、戻ったら作り直して今のテーマの曲を頭から鳴らす（プレイはそのまま続く）
-  //   B：戻ったら、アプリを最初から読み込み直す（オープニング画面から）。アプリ版だけ（Web 版は A と同じ）
+  // iPhone のアプリでは、バックグラウンドから戻ると音が一切鳴らなくなる不具合がある（音の仕組みを作り直しても直らなかった）
+  //   アプリ版：戻ったら、アプリを最初から読み込み直す（オープニング画面から）
   //      プレイ中（クレジットを使って、結果が出る前）だったら、クレジットを返して、次に START を押したときにお知らせを出す
-  const RESUME_KEY = 'crane.resumeMode.v1';
+  //   Web 版：タブを切り替えるだけで最初からになるのを避けるため、読み込み直さない。
+  //      バックグラウンドに入ったら音の仕組みを全部閉じ、戻ったら作り直して今のテーマの曲を頭から鳴らす（プレイはそのまま続く）
   const REFUND_KEY = 'crane.refundNotice.v1';
   const IS_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-  let resumeMode = 'A';
-  try { if (localStorage.getItem(RESUME_KEY) === 'B') resumeMode = 'B'; } catch { /* 保存できない環境 */ }
   let reloadOnReturn = false;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       sound.closeAll();
-      if (resumeMode === 'B' && IS_APP) {
+      if (IS_APP) {
         reloadOnReturn = true;
         // 戻らずにアプリが終了されても返せるように、バックグラウンドに入った時点で返しておく
         if (creditSpent) {

@@ -45,6 +45,7 @@ export function createSound() {
   // own：ブランクなしでループさせる曲は、専用の部品（loopPlayer.js）で鳴らす。今その曲を使っていれば、その URL
   let ownUrl = null;
   const loopPlayers = {};   // url → 部品
+  let bgmDuck = 1;         // 録画中に BGM を下げる分（1＝そのまま）
   const MASTER_VOL = 0.6;   // 全体の音量（master と同じ）。専用の部品はゲームの音の仕組みを通らないので、ここで掛ける
   let fxOut = null, fxVerb = null, fxComp = null;   // fxComp：カードパックの音の出口（録画で使う）
   let bgmOut = null;   // BGM の出口（リミッターの後。録画で BGM だけ音量を変えるために使う）
@@ -74,7 +75,7 @@ export function createSound() {
     bgmLimit.threshold.value = -3; bgmLimit.knee.value = 3; bgmLimit.ratio.value = 20;
     bgmLimit.attack.value = 0.003; bgmLimit.release.value = 0.15;
     bgmLimit.connect(master);
-    bgmGain = ctx.createGain(); bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol; bgmGain.connect(bgmLimit);
+    bgmGain = ctx.createGain(); bgmGain.gain.value = bgmLevelNow(); bgmGain.connect(bgmLimit);
     sfxGain = ctx.createGain(); sfxGain.gain.value = SFX_VOLUME * settings.sfxVol; sfxGain.connect(master);
     // カードパックの音の出口：音割れを防ぐ圧縮 → 出口。残響（約1.4秒の響き）を少し混ぜる
     fxComp = ctx.createDynamicsCompressor(); fxComp.threshold.value = -14; fxComp.ratio.value = 4; fxComp.connect(ctx.destination);
@@ -196,7 +197,15 @@ export function createSound() {
   }
 
   // 専用の部品の音量（ゲームの BGM と同じ計算）
-  function ownVolume() { return BGM_VOLUME * songVol * settings.bgmVol * MASTER_VOL; }
+  function ownVolume() { return BGM_VOLUME * songVol * settings.bgmVol * MASTER_VOL * bgmDuck; }
+  // ゲームの BGM の音量（曲ごとの大きさ × 設定の音量 × 録画中に下げる分）
+  function bgmLevelNow() { return BGM_VOLUME * songVol * settings.bgmVol * bgmDuck; }
+  // 録画中に BGM を下げる（level：1＝そのまま）。マイクがスピーカーの BGM を拾って声が聞こえなくなるのを防ぐ
+  function duckBgm(level) {
+    bgmDuck = level;
+    if (bgmGain) bgmGain.gain.value = bgmLevelNow();
+    if (ownUrl && loopPlayers[ownUrl]) loopPlayers[ownUrl].setVolume(ownVolume());
+  }
 
   function startBgm() {
     if (playing || !settings.bgm) return;
@@ -491,7 +500,7 @@ export function createSound() {
   // 戻ったとき：新しい音の仕組みを作り、今のテーマの曲を頭から鳴らす（Web 版で音を出せないときは、画面に触れたときに鳴る）
   function restore() {
     if (!ensure()) return;
-    bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol;
+    bgmGain.gain.value = bgmLevelNow();
     if (ctx.state === 'running') startBgm();
     else ctx.resume().catch(() => { /* 画面に触れたときにやり直す */ });
     if (ownUrl) startBgm();
@@ -523,7 +532,7 @@ export function createSound() {
           if (!ensure()) return;
           bgmStreamUrl = url;
           songVol = vol;
-          bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol;
+          bgmGain.gain.value = bgmLevelNow();
           if (ctx.state === 'running') startBgm();
           return;
         }
@@ -545,7 +554,7 @@ export function createSound() {
         bgmBuffer = bgmCache[url].buffer || null;
         if (!ensure()) return;
         songVol = vol;
-        bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol;
+        bgmGain.gain.value = bgmLevelNow();
         if (ctx.state === 'running') startBgm();
       } catch (e) { console.warn('BGMを読み込めませんでした', e); }
     },
@@ -553,12 +562,13 @@ export function createSound() {
     restore,
     startCapture,
     stopCapture,
+    duckBgm,
     setBgm(on) { settings.bgm = on; save(); if (on) { unlock(); } else stopBgm(); },
     setSfx(on) { settings.sfx = on; save(); },
     // 音量（0〜1）
     setBgmVol(v) {
       settings.bgmVol = v; save();
-      if (bgmGain) bgmGain.gain.value = BGM_VOLUME * songVol * v;
+      if (bgmGain) bgmGain.gain.value = bgmLevelNow();
       if (ownUrl && loopPlayers[ownUrl]) loopPlayers[ownUrl].setVolume(ownVolume());
     },
     setSfxVol(v) { settings.sfxVol = v; save(); if (sfxGain) sfxGain.gain.value = SFX_VOLUME * v; }

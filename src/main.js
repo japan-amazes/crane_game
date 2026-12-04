@@ -675,7 +675,10 @@ async function boot() {
     }, {
       theme: t => applyTheme(t, true),
       rec: v => { recSet.on = v; saveRec(); },
-      recMic: v => { recSet.mic = v; saveRec(); },
+      recMic: v => {
+        recSet.mic = v; saveRec();
+        if (v) screens.showAlert('マイクONで録画する場合はゲームのBGM音量が自動的に下がります');
+      },
       camDistance: v => {
         camDistance = v;
         try { localStorage.setItem(CAMDIST_KEY, String(v)); } catch { /* 保存できない環境 */ }
@@ -745,8 +748,10 @@ async function boot() {
     recNative('start', { mic: recSet.mic }).then(() => {
       // ゲームの音の録音を始める
       try {
-        // マイクの声を入れるときは、声が聞こえるように動画の中の BGM を 15% にする（効果音はそのまま）
-        const stream = sound.startCapture({ bgmLevel: recSet.mic ? 0.15 : 1 });
+        // マイクの声を入れるときは、録画中は BGM を 15% に下げる（効果音はそのまま）。
+        //   スピーカーの BGM をマイクが拾って声が聞こえなくなるのを防ぐ。動画の中の BGM も同じ大きさになる
+        if (recSet.mic) sound.duckBgm(0.15);
+        const stream = sound.startCapture();
         if (!stream) throw new Error('ゲームの音を取り出せません');
         const mime = ['audio/mp4', 'audio/aac'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
         gameChunks = [];
@@ -756,6 +761,7 @@ async function boot() {
       } catch (e) {
         // ゲームの音を録音できないときは、録画をやめる（音のない動画は作らない）
         sound.stopCapture();
+        sound.duckBgm(1);
         gameRec = null;
         recNative('cancel').catch(() => { /* 止まっている */ });
         throw e;
@@ -800,6 +806,7 @@ async function boot() {
         screens.showNotice(`録画を保存できませんでした（${errMsg(e)}）`, () => showHud());
       } finally {
         sound.stopCapture();
+        sound.duckBgm(1);   // BGM の音量を元に戻す
         gameRec = null;
         recState = 'off';
         recBusy = false;

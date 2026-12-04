@@ -458,5 +458,5 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     }));
   }
 
-  return { showBox: () => { boxView = progress.round; showBox(); }, showShop, showNameInput, showMissions, showMissionClear, showNotice, showStages, showAd, showNoCredit, showRoundPick, showSettings, close, prizeCanvas, get isOpen() { return !root.hidden; } };
+  return { showBox: () => { boxView = progress.round; showBox(); }, showAlert, showShop, showNameInput, showMissions, showMissionClear, showNotice, showStages, showAd, showNoCredit, showRoundPick, showSettings, close, prizeCanvas, get isOpen() { return !root.hidden; } };
 }

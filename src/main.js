@@ -1239,7 +1239,7 @@ async function boot() {
       <div class="res-row">下降した地点（フックの先から）：${dropText}</div>
       <div class="res-row">① 押していた時間：${sec(r.press.x)}</div>
       <div class="res-row">② 押していた時間：${sec(r.press.z)}</div>
-      <div class="res-btns"><button id="btnAgain" class="big">${btn}</button>${w || training ? '' : '<button id="btnSkip">別のステージへ</button>'}</div>`;
+      <div class="res-btns"><button id="btnAgain" class="big">${btn}</button>${w || training ? '' : '<button id="btnSkip" class="big">別のステージへ</button>'}</div>`;
     resultEl.hidden = false;
     if (w) resultEl.querySelector('.res-pic').appendChild(screens.prizeCanvas(w.item, 56));
     document.getElementById('btnAgain').addEventListener('click', again);

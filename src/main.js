@@ -745,8 +745,8 @@ async function boot() {
     recNative('start', { mic: recSet.mic }).then(() => {
       // ゲームの音の録音を始める
       try {
-        // マイクの声を入れるときは、声が聞こえるように動画の中の BGM を 30% にする（効果音はそのまま）
-        const stream = sound.startCapture({ bgmLevel: recSet.mic ? 0.3 : 1 });
+        // マイクの声を入れるときは、声が聞こえるように動画の中の BGM を 15% にする（効果音はそのまま）
+        const stream = sound.startCapture({ bgmLevel: recSet.mic ? 0.15 : 1 });
         if (!stream) throw new Error('ゲームの音を取り出せません');
         const mime = ['audio/mp4', 'audio/aac'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
         gameChunks = [];

@@ -670,9 +670,12 @@ async function boot() {
   function openSettings() {
     screens.showSettings({
       theme, camDistance, statusShow,
+      canRec: CAN_REC, rec: recSet.on, recMic: recSet.mic,
       bgm: sound.settings.bgm, sfx: sound.settings.sfx, bgmVol: sound.settings.bgmVol, sfxVol: sound.settings.sfxVol
     }, {
       theme: t => applyTheme(t, true),
+      rec: v => { recSet.on = v; saveRec(); },
+      recMic: v => { recSet.mic = v; saveRec(); },
       camDistance: v => {
         camDistance = v;
         try { localStorage.setItem(CAMDIST_KEY, String(v)); } catch { /* 保存できない環境 */ }
@@ -717,6 +720,43 @@ async function boot() {
     if (reloadOnReturn) { location.reload(); return; }
     sound.restore();
   });
+  // ---- プレイの録画（iPhone アプリ版だけ）----
+  //   設定で「あり」のとき：①を押したら録画を始め（iPhone の確認が出たら、許可されてから台が動く）、判定が終わって2秒後に止める
+  //   止めると、iPhone 標準のプレビュー画面が出る（そこから共有・保存できる）。録画の部品は app/ios/App/App/ScreenRecord.swift
+  //   ゲームの音は必ず入る。マイクの音は設定で選ぶ。チュートリアルは録画しない
+  const REC_KEY = 'crane.record.v1';
+  const CAN_REC = IS_APP && !!window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios';
+  const recSet = { on: false, mic: false };
+  try { Object.assign(recSet, JSON.parse(localStorage.getItem(REC_KEY) || '{}')); } catch { /* 保存できない環境 */ }
+  function saveRec() { try { localStorage.setItem(REC_KEY, JSON.stringify(recSet)); } catch { /* 保存できない環境 */ } }
+  let recState = 'off';   // off：録画していない／starting：始めている途中（確認待ち）／on：録画中／stopping：止める途中
+  let recSkip = false;    // このプレイは録画しない（始められなかったとき）
+  let xHeld = false;      // ①を押している最中か（録画が始まるまで待っている間に使う）
+  function recNative(method, opts) { return window.Capacitor.nativePromise('ScreenRecord', method, opts || {}); }
+  function wantRec() { return CAN_REC && recSet.on && !tutorialActive && !recSkip; }
+  // ①を押したとき：録画を始める。始まるまで台は動かさない（始まったときに①を押したままなら動かす）
+  function startRec() {
+    recState = 'starting';
+    recNative('start', { mic: recSet.mic }).then(() => {
+      recState = 'on';
+      if (xHeld && round.arm.phase === PHASE.READY) round.arm.setInput('x', true);
+    }).catch(e => {
+      console.warn('録画を始められませんでした', e);
+      recState = 'off';
+      recSkip = true;
+      screens.showNotice('録画を始められませんでした。このプレイは録画せずに続けます', () => showHud());
+    });
+  }
+  // 判定が終わったとき：2秒後に録画を止めて、プレビュー画面を出す
+  function stopRecSoon() {
+    recSkip = false;
+    if (recState !== 'on') return;
+    recState = 'stopping';
+    setTimeout(() => {
+      recNative('stop').catch(e => console.warn('録画を止められませんでした', e)).finally(() => { recState = 'off'; });
+    }, 2000);
+  }
+
   // クレジットを返したときのお知らせ（START を押してゲーム画面になったとき）
   titleDone.then(() => {
     let pending = false;
@@ -988,6 +1028,7 @@ async function boot() {
   let refunded = false; // はずれでリトライ券が効いた
   function onPhase(next) {
     if (next === PHASE.DONE) creditSpent = false;   // 結果が出たら、そのプレイは終わり（返さない）
+    if (next === PHASE.DONE) stopRecSoon();          // 録画していたら、2秒後に止める
     if (next === PHASE.DONE) {
       refunded = !training && round.result !== 'win' && paid && !debug.unlimited && progress.refundRetry();
       if (training) lastWin = round.result === 'win' ? { training: true, item: prize } : null;   // 特訓モード：記録しない
@@ -1068,8 +1109,17 @@ async function boot() {
   document.getElementById('btnStages').addEventListener('click', () => screens.showStages());
   // ①：プレイ開始の押下ならクレジットを使う（足りなければ動かさない）
   function pressX(on) {
+    if (!on) xHeld = false;
     if (on && !resultEl.hidden) return false;   // 結果が出ている間は始めない（キーボードからも）
-    if (on && round.arm.phase === PHASE.READY && !startPlay()) return false;
+    if (on && round.arm.phase === PHASE.READY) {
+      if (!startPlay()) return false;
+      // 録画「あり」：録画が始まるまで台は動かさない
+      if (recState === 'starting' || (recState === 'off' && wantRec())) {
+        xHeld = true;
+        if (recState === 'off') startRec();
+        return true;
+      }
+    }
     round.arm.setInput('x', on);
     return true;
   }

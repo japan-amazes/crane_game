@@ -43,6 +43,10 @@
       </array>
     </dict>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>プレイの録画にあなたの声を入れるために使います（設定でマイクの音を「あり」にしたときだけ）</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>録画したプレイの動画を写真に保存するために使います</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

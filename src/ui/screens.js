@@ -428,13 +428,17 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
       <div class="set-sec"><b>ステータス表示</b>${seg('statusShow', 'stat', [[true, 'ON'], [false, 'OFF']])}</div>
       <div class="set-sec"><b>BGM</b>${snd('bgm', '♪ BGM')}</div>
       <div class="set-sec"><b>効果音</b>${snd('sfx', '効果音')}</div>
+      ${st.canRec ? `<div class="set-sec"><b>プレイの録画</b>${seg('rec', 'rec', [[true, 'あり'], [false, 'なし']])}</div>
+      <div class="set-sec set-recmic${st.rec ? '' : ' off'}"><b>マイクの音（録画するとき）</b>${seg('recMic', 'recmic', [[true, 'あり'], [false, 'なし']])}</div>` : ''}
       <div class="set-ver">版 ${window.__appVersion || ''}</div>`);
-    for (const [key, attr] of [['theme', 'theme'], ['camDistance', 'dist'], ['statusShow', 'stat']]) {
+    // 録画・マイクの音（あり／なし）は、iPhone アプリ版だけ出す（st.canRec）
+    for (const [key, attr] of [['theme', 'theme'], ['camDistance', 'dist'], ['statusShow', 'stat'], ['rec', 'rec'], ['recMic', 'recmic']]) {
       const btns = root.querySelectorAll(`[data-${attr}]`);
       btns.forEach(b => b.addEventListener('click', () => {
-        st[key] = key === 'camDistance' ? Number(b.dataset[attr]) : key === 'statusShow' ? b.dataset[attr] === 'true' : b.dataset[attr];
+        st[key] = key === 'camDistance' ? Number(b.dataset[attr]) : ['statusShow', 'rec', 'recMic'].includes(key) ? b.dataset[attr] === 'true' : b.dataset[attr];
         on[key](st[key]);
         btns.forEach(x => x.classList.toggle('on', x === b));
+        if (key === 'rec') root.querySelector('.set-recmic').classList.toggle('off', !st.rec);   // 録画「なし」ならマイクは選べない
       }));
     }
     root.querySelector('[data-name]').addEventListener('click', () => showNameInput({

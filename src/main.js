@@ -661,6 +661,10 @@ async function boot() {
   let camDistance = 0;   // 0＝全体、1＝中、2＝近い
   try { const v = Number(localStorage.getItem(CAMDIST_KEY)); if ([0, 1, 2].includes(v)) camDistance = v; } catch { /* 保存できない環境 */ }
   view.setDistance(camDistance);
+  // 影（真下の目印）：アームの真下／リングの真下（揺れと一緒に動く）／非表示。端末に保存する。最初はアーム
+  const SHADOW_KEY = 'crane.shadow.v1';
+  let shadowMode = 'arm';
+  try { const v = localStorage.getItem(SHADOW_KEY); if (['arm', 'ring', 'off'].includes(v)) shadowMode = v; } catch { /* 保存できない環境 */ }
   // ステータス表示（STAGE・クレジット・ポイント）のオン・オフ。端末に保存する
   const STATUS_KEY = 'crane.statusShow.v1';
   let statusShow = true;
@@ -669,11 +673,15 @@ async function boot() {
   applyStatusShow();
   function openSettings() {
     screens.showSettings({
-      theme, camDistance, statusShow,
+      theme, camDistance, statusShow, shadow: shadowMode,
       canRec: CAN_REC, rec: recSet.on, recMic: recSet.mic,
       bgm: sound.settings.bgm, sfx: sound.settings.sfx, bgmVol: sound.settings.bgmVol, sfxVol: sound.settings.sfxVol
     }, {
       theme: t => applyTheme(t, true),
+      shadow: v => {
+        shadowMode = v;
+        try { localStorage.setItem(SHADOW_KEY, v); } catch { /* 保存できない環境 */ }
+      },
       rec: v => { recSet.on = v; saveRec(); },
       recMic: v => {
         recSet.mic = v; saveRec();
@@ -1311,7 +1319,7 @@ async function boot() {
         if (camMode !== 'normal') applyCamera(UNZOOM_MOVE);
       }
     }
-    view.setGuide(debug.guide);
+    view.setGuide(shadowMode);   // 影（設定の画面で選ぶ）
     // ガイドライン（アイテム）：①が押せる状態・①を押している間は縦のライン、①を離したら横のラインも。
     //   リングが下がり始めたら消して、初期位置に戻って①が押せる状態になったらまた出す
     {

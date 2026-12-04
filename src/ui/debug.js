@@ -89,7 +89,6 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
   const setTraining = opts.setTraining || (() => {});
   let overrides = load();
   let inputs = {};
-  let guide = true;
   let unlimited = false;   // クレジット無制限（テスト用）
   try { unlimited = localStorage.getItem('crane.debug.unlimited') === '1'; } catch { /* 保存できない環境 */ }
   let info;
@@ -148,11 +147,6 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
     // 高さの目安（チェーン・下降制限などを動かすとその場で再計算）
     info = el('div', 'dbg-info');
     container.appendChild(info);
-
-    const guideRow = el('label', 'dbg-row dbg-check');
-    guideRow.innerHTML = `<input type="checkbox"${guide ? ' checked' : ''}> 真下ガイドを表示`;
-    guideRow.querySelector('input').addEventListener('change', e => { guide = e.target.checked; });
-    container.appendChild(guideRow);
 
     const unlRow = el('label', 'dbg-row dbg-check');
     unlRow.hidden = !dev;   // テスト用（開発中だけ表示）
@@ -371,7 +365,6 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
     currentPreset,
     setBase,
     toggle,
-    get guide() { return guide; },
     get unlimited() { return dev && unlimited; }
   };
 }

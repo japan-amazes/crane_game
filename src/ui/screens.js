@@ -425,6 +425,7 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
       <div class="set-sec"><b>ユーザー名</b><div class="set-name"><span>${escapeHtml(progress.name)}</span><button data-name>変更</button></div></div>
       <div class="set-sec"><b>見た目のテーマ</b>${seg('theme', 'theme', [['royal', 'ロイヤル'], ['cute', 'キュート'], ['cool', 'クール']])}</div>
       <div class="set-sec"><b>カメラの距離（ノーマル）</b>${seg('camDistance', 'dist', [[0, '全体'], [1, '中'], [2, '近い']])}</div>
+      <div class="set-sec"><b>影</b>${seg('shadow', 'shadow', [['arm', 'アーム'], ['ring', 'リング'], ['off', '非表示']])}</div>
       <div class="set-sec"><b>ステータス表示</b>${seg('statusShow', 'stat', [[true, 'ON'], [false, 'OFF']])}</div>
       <div class="set-sec"><b>BGM</b>${snd('bgm', '♪ BGM')}</div>
       <div class="set-sec"><b>効果音</b>${snd('sfx', '効果音')}</div>
@@ -432,7 +433,7 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
       <div class="set-sec set-recmic${st.rec ? '' : ' off'}"><b>マイクの音（録画するとき）</b>${seg('recMic', 'recmic', [[true, 'あり'], [false, 'なし']])}</div>` : ''}
       <div class="set-ver">版 ${window.__appVersion || ''}</div>`);
     // 録画・マイクの音（あり／なし）は、iPhone アプリ版だけ出す（st.canRec）
-    for (const [key, attr] of [['theme', 'theme'], ['camDistance', 'dist'], ['statusShow', 'stat'], ['rec', 'rec'], ['recMic', 'recmic']]) {
+    for (const [key, attr] of [['theme', 'theme'], ['camDistance', 'dist'], ['shadow', 'shadow'], ['statusShow', 'stat'], ['rec', 'rec'], ['recMic', 'recmic']]) {
       const btns = root.querySelectorAll(`[data-${attr}]`);
       btns.forEach(b => b.addEventListener('click', () => {
         st[key] = key === 'camDistance' ? Number(b.dataset[attr]) : ['statusShow', 'rec', 'recMic'].includes(key) ? b.dataset[attr] === 'true' : b.dataset[attr];

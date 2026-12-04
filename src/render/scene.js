@@ -193,7 +193,7 @@ export function createScene(THREE, canvas) {
   let tracked = [];   // { body, group }
   let round = null;
   let viewName = 'front';
-  let showGuide = false;
+  let guideMode = 'off';   // 影（真下の目印）：arm＝アームの真下／ring＝リングの真下（揺れと一緒に動く）／off＝出さない
 
   // 試験：筐体の外にはみ出した部分を描かない（見た目だけ。当たり判定はそのまま）
   const CABINET_CLIP = [
@@ -743,9 +743,9 @@ export function createScene(THREE, canvas) {
     updateGantry(armGroup);
     if (round) updateAim(armGroup);
     if (round) {
-      guide.visible = guideOnBoard.visible = showGuide;
-      // 影はリングの真下に置く（リングが揺れると影も一緒に動く）。リングがまだないときはアームの真下
-      const a = ringGroup ? ringGroup.position : armGroup ? armGroup.position : round.arm.pos;
+      guide.visible = guideOnBoard.visible = guideMode !== 'off';
+      // 影の場所：ring のときはリングの真下（リングが揺れると影も一緒に動く）、arm のときはアームの真下
+      const a = guideMode === 'ring' && ringGroup ? ringGroup.position : armGroup ? armGroup.position : round.arm.pos;
       shapeGuide(ringGroup);
       placeGuide(a);
     }
@@ -1119,6 +1119,6 @@ export function createScene(THREE, canvas) {
     setView,
     setDistance,
     render,
-    setGuide(on) { showGuide = on; }, setAimLines,
+    setGuide(mode) { guideMode = mode; }, setAimLines,
   };
 }

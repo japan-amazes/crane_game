@@ -704,6 +704,7 @@ async function boot() {
   const IS_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   let reloadOnReturn = false;
   document.addEventListener('visibilitychange', () => {
+    if (recBusy) return;   // 録画中・共有メニューを出している間は、画面が隠れても「裏に回った」と見なさない
     if (document.hidden) {
       sound.closeAll();
       if (IS_APP) {
@@ -722,8 +723,8 @@ async function boot() {
   });
   // ---- プレイの録画（iPhone アプリ版だけ）----
   //   設定で「あり」のとき：①を押したら録画を始め（iPhone の確認が出たら、許可されてから台が動く）、判定が終わって2秒後に止める
-  //   止めると、iPhone 標準のプレビュー画面が出る（そこから共有・保存できる）。録画の部品は app/ios/App/App/ScreenRecord.swift
-  //   ゲームの音は必ず入る。マイクの音は設定で選ぶ。チュートリアルは録画しない
+  //   映像（とマイクの声）は iPhone の録画（app/ios/App/App/ScreenRecord.swift）。ゲームの音は iPhone の録画では録れないので、ここで録音して渡す
+  //   止めると、映像と音を1本の動画にまとめて、iPhone の共有メニューを出す。チュートリアルは録画しない
   const REC_KEY = 'crane.record.v1';
   const CAN_REC = IS_APP && !!window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios';
   const recSet = { on: false, mic: false };
@@ -732,19 +733,55 @@ async function boot() {
   let recState = 'off';   // off：録画していない／starting：始めている途中（確認待ち）／on：録画中／stopping：止める途中
   let recSkip = false;    // このプレイは録画しない（始められなかったとき）
   let xHeld = false;      // ①を押している最中か（録画が始まるまで待っている間に使う）
+  let recBusy = false;    // 録画を始めてから共有メニューを閉じるまで（この間は「裏に回った」と見なさない。共有メニューなどで画面が隠れるため）
+  let gameRec = null, gameChunks = [];   // ゲームの音の録音
   function recNative(method, opts) { return window.Capacitor.nativePromise('ScreenRecord', method, opts || {}); }
   function wantRec() { return CAN_REC && recSet.on && !tutorialActive && !recSkip; }
   // ①を押したとき：録画を始める。始まるまで台は動かさない（始まったときに①を押したままなら動かす）
+  function errMsg(e) { return (e && (e.message || e.errorMessage)) || String(e); }
   function startRec() {
     recState = 'starting';
+    recBusy = true;
     recNative('start', { mic: recSet.mic }).then(() => {
+      // ゲームの音の録音を始める
+      try {
+        const stream = sound.startCapture();
+        if (!stream) throw new Error('ゲームの音を取り出せません');
+        const mime = ['audio/mp4', 'audio/aac'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+        gameChunks = [];
+        gameRec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+        gameRec.ondataavailable = e => { if (e.data && e.data.size) gameChunks.push(e.data); };
+        gameRec.start();
+      } catch (e) {
+        // ゲームの音を録音できないときは、録画をやめる（音のない動画は作らない）
+        sound.stopCapture();
+        gameRec = null;
+        recNative('cancel').catch(() => { /* 止まっている */ });
+        throw e;
+      }
       recState = 'on';
       if (xHeld && round.arm.phase === PHASE.READY) round.arm.setInput('x', true);
     }).catch(e => {
       console.warn('録画を始められませんでした', e);
       recState = 'off';
       recSkip = true;
-      screens.showNotice('録画を始められませんでした。このプレイは録画せずに続けます', () => showHud());
+      recBusy = false;
+      screens.showNotice(`録画を始められませんでした（${errMsg(e)}）。このプレイは録画せずに続けます`, () => showHud());
+    });
+  }
+  // ゲームの音の録音を止めて、base64 にする
+  function stopGameRec() {
+    return new Promise((ok, ng) => {
+      const r = gameRec;
+      if (!r) { ng(new Error('ゲームの音を録音していません')); return; }
+      r.onstop = () => {
+        const blob = new Blob(gameChunks, { type: r.mimeType || 'audio/mp4' });
+        const fr = new FileReader();
+        fr.onload = () => ok(String(fr.result).split(',')[1] || '');
+        fr.onerror = () => ng(fr.error);
+        fr.readAsDataURL(blob);
+      };
+      r.stop();
     });
   }
   // 判定が終わったとき：2秒後に録画を止めて、プレビュー画面を出す
@@ -752,8 +789,20 @@ async function boot() {
     recSkip = false;
     if (recState !== 'on') return;
     recState = 'stopping';
-    setTimeout(() => {
-      recNative('stop').catch(e => console.warn('録画を止められませんでした', e)).finally(() => { recState = 'off'; });
+    setTimeout(async () => {
+      try {
+        const audio = await stopGameRec();
+        sound.stopCapture();
+        await recNative('stop', { audio });   // 映像と音をまとめて共有メニューを出す。閉じたら終わる
+      } catch (e) {
+        console.warn('録画を保存できませんでした', e);
+        screens.showNotice(`録画を保存できませんでした（${errMsg(e)}）`, () => showHud());
+      } finally {
+        sound.stopCapture();
+        gameRec = null;
+        recState = 'off';
+        recBusy = false;
+      }
     }, 2000);
   }
 

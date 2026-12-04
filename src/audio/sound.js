@@ -46,7 +46,8 @@ export function createSound() {
   let ownUrl = null;
   const loopPlayers = {};   // url → 部品
   const MASTER_VOL = 0.6;   // 全体の音量（master と同じ）。専用の部品はゲームの音の仕組みを通らないので、ここで掛ける
-  let fxOut = null, fxVerb = null;   // カードパックの音用（左右の広がり・残響・音割れ防止つき）
+  let fxOut = null, fxVerb = null, fxComp = null;   // fxComp：カードパックの音の出口（録画で使う）
+  let capDest = null, capNodes = [];   // 録画用：ゲームの音をまとめて取り出す口と、つないだ部品   // カードパックの音用（左右の広がり・残響・音割れ防止つき）
   const waves = {};
   let noiseBuf = null;
   let song = null;          // { stepSec, totalSteps, swing, swingUnit, tracks: [{ wave, volume, events }] }
@@ -75,7 +76,7 @@ export function createSound() {
     bgmGain = ctx.createGain(); bgmGain.gain.value = BGM_VOLUME * songVol * settings.bgmVol; bgmGain.connect(bgmLimit);
     sfxGain = ctx.createGain(); sfxGain.gain.value = SFX_VOLUME * settings.sfxVol; sfxGain.connect(master);
     // カードパックの音の出口：音割れを防ぐ圧縮 → 出口。残響（約1.4秒の響き）を少し混ぜる
-    const fxComp = ctx.createDynamicsCompressor(); fxComp.threshold.value = -14; fxComp.ratio.value = 4; fxComp.connect(ctx.destination);
+    fxComp = ctx.createDynamicsCompressor(); fxComp.threshold.value = -14; fxComp.ratio.value = 4; fxComp.connect(ctx.destination);
     const fxMaster = ctx.createGain(); fxMaster.gain.value = 0.68; fxMaster.connect(fxComp);
     fxOut = ctx.createGain(); fxOut.gain.value = 0.8; fxOut.connect(fxMaster);
     const irLen = Math.floor(ctx.sampleRate * 1.4), ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
@@ -438,8 +439,32 @@ export function createSound() {
     window.addEventListener(ev, unlock, { capture: true, passive: true });
   }
 
+  // 録画用：ゲームの音（BGM・効果音・カードパックの音・クールの曲）をまとめて取り出す（MediaStream）
+  function startCapture() {
+    if (!ensure()) return null;
+    stopCapture();
+    capDest = ctx.createMediaStreamDestination();
+    master.connect(capDest);
+    fxComp.connect(capDest);
+    // クールの曲は別の音の仕組みで鳴っているので、その音をこちらに引き込む
+    if (ownUrl && loopPlayers[ownUrl]) {
+      const st = loopPlayers[ownUrl].tapStream();
+      if (st) { const n = ctx.createMediaStreamSource(st); n.connect(capDest); capNodes.push(n); }
+    }
+    return capDest.stream;
+  }
+  function stopCapture() {
+    if (!capDest) return;
+    try { master.disconnect(capDest); } catch { /* 切り離し済み */ }
+    try { fxComp.disconnect(capDest); } catch { /* 切り離し済み */ }
+    for (const n of capNodes) { try { n.disconnect(); } catch { /* 切り離し済み */ } }
+    capNodes = [];
+    capDest = null;
+  }
+
   // バックグラウンドに入るとき：音の仕組みを全部閉じる（読み込み済みの曲のデータは残す）
   function closeAll() {
+    stopCapture();
     stopBgm();
     // 少しずつ読み込みながら鳴らす曲の再生部分は、閉じる音の仕組みにつながっているので捨てる（戻ったら作り直す）
     for (const k in streamEls) {
@@ -450,7 +475,7 @@ export function createSound() {
     for (const k in loopPlayers) loopPlayers[k].reset();
     if (ctx) {
       try { ctx.close(); } catch { /* 閉じ済み */ }
-      ctx = null; master = null; bgmGain = null; sfxGain = null; fxOut = null; fxVerb = null; noiseBuf = null;
+      ctx = null; master = null; bgmGain = null; sfxGain = null; fxOut = null; fxVerb = null; fxComp = null; noiseBuf = null;
     }
   }
   // 戻ったとき：新しい音の仕組みを作り、今のテーマの曲を頭から鳴らす（Web 版で音を出せないときは、画面に触れたときに鳴る）
@@ -516,6 +541,8 @@ export function createSound() {
     },
     closeAll,
     restore,
+    startCapture,
+    stopCapture,
     setBgm(on) { settings.bgm = on; save(); if (on) { unlock(); } else stopBgm(); },
     setSfx(on) { settings.sfx = on; save(); },
     // 音量（0〜1）

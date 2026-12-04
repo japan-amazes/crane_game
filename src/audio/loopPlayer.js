@@ -8,6 +8,7 @@
 // =============================================================
 export function createLoopPlayer(url) {
   let ctx = null, gain = null, buffer = null, loading = null, src = null;
+  let tap = null;     // 録画用：この曲の音を取り出す口（tapStream で作る）
   let want = false;   // 鳴らしたい状態か（止めたら false）
   let vol = 1;
 
@@ -73,7 +74,13 @@ export function createLoopPlayer(url) {
         src = null;
       }
       if (ctx) { try { ctx.close(); } catch { /* 閉じ済み */ } }
-      ctx = null; gain = null;
+      ctx = null; gain = null; tap = null;
+    },
+    // 録画用：この曲の音を取り出す（MediaStream）。鳴らしていなくても作れる
+    tapStream() {
+      if (!ensure()) return null;
+      if (!tap) { tap = ctx.createMediaStreamDestination(); gain.connect(tap); }
+      return tap.stream;
     },
     // 音の仕組みが止まっていたら動かす（画面に触れたときに呼ぶ）
     resume() { if (want && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); },

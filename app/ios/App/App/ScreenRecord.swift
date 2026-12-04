@@ -56,6 +56,17 @@ public class ScreenRecordPlugin: CAPPlugin, CAPBridgedPlugin {
             } catch {
                 call.reject("録画の準備に失敗しました：\(error.localizedDescription)"); return
             }
+            if mic {
+                // マイクを使うと、iPhone の音の扱いが通話向けになり、スピーカーの音が小さく絞られる。
+                // そうならないように、先に「動画撮影向け・スピーカーから出す・ほかの音と混ぜる」に指定しておく
+                do {
+                    try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .videoRecording,
+                                                                    options: [.defaultToSpeaker, .mixWithOthers, .allowBluetoothA2DP])
+                    try AVAudioSession.sharedInstance().setActive(true)
+                } catch {
+                    debugPrint("音の扱いを変えられませんでした \(error)")
+                }
+            }
             recorder.isMicrophoneEnabled = mic
             recorder.startCapture(handler: { [weak self] buffer, type, error in
                 guard let self = self, error == nil, CMSampleBufferDataIsReady(buffer) else { return }

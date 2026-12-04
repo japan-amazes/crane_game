@@ -19,6 +19,10 @@ export function groups(member, filter) {
 }
 
 // 物理の固定ステップ（1秒あたり240回）
+// 台（板・フック・景品台・景品・取り出し口）とアームの手前の位置を、筐体の中で奥へずらす量（cm）
+//   取り出し口が手前の柱の足元に重ならないように、全部まとめて 2cm 奥へ（お互いの位置関係は変わらない）
+//   アームの奥の限界（field.zBack）はずらさない（奥の景品パネルにリングがめり込まないように）
+export const PLAY_Z = -2;
 export const STEP = 1 / 240;
 
 export function createWorld(RAPIER) {

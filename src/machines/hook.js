@@ -7,7 +7,7 @@
 //   大きさは height（板上面〜フック頂点の外側）で決める。実機の寸法は未確定（仮の値）
 // リングがフックに掛かった状態で上昇すると板ごと持ち上がる → 獲得
 // =============================================================
-import { GROUP, groups, quatAxisAngle, rotateVec } from '../physics/world.js';
+import { GROUP, groups, quatAxisAngle, rotateVec, PLAY_Z } from '../physics/world.js';
 
 // 写真の中心線（根元=原点、横=手前方向が＋、縦=上が＋）。単位は「フック全高=1」
 // 元画像の座標（根元 x=445,y=875、外側てっぺん y=55、全高820px）から換算
@@ -40,7 +40,7 @@ export function createHookMachine(RAPIER, world, preset) {
       minY = Math.min(minY, rotateVec(qTilt, { x: sx * b.width / 2, y: sy * PED_T / 2, z: sz * b.depth / 2 }).y);
     }
     pedY = -minY;
-    pedestal = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.posX || 0, pedY, 0).setRotation(qTilt));
+    pedestal = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.posX || 0, pedY, PLAY_Z).setRotation(qTilt));
     world.createCollider(
       RAPIER.ColliderDesc.cuboid(b.width / 2, PED_T / 2, b.depth / 2)
         .setFriction(1.0)
@@ -50,8 +50,8 @@ export function createHookMachine(RAPIER, world, preset) {
   }
   const lift = tilted ? PED_T / 2 + b.height / 2 : 0;
   const boardPos = tilted
-    ? { x: (b.posX || 0) + up.x * lift, y: pedY + up.y * lift, z: up.z * lift }
-    : { x: b.posX || 0, y: b.height / 2, z: 0 };
+    ? { x: (b.posX || 0) + up.x * lift, y: pedY + up.y * lift, z: PLAY_Z + up.z * lift }
+    : { x: b.posX || 0, y: b.height / 2, z: PLAY_Z };   // PLAY_Z：台を筐体の中で奥へずらす量（world.js）
   const boardY = boardPos.y;
   const board = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
@@ -90,7 +90,8 @@ export function createHookMachine(RAPIER, world, preset) {
   const pts = line.map(toBoard);
 
   const parts = [
-    { type: 'box', size: [b.width, b.height, b.depth], pos: [0, 0, 0], color: colorOf(b.material), round: 0.3, finish: 'gloss' }
+    // 角の丸みはごく小さく（当たり判定は角の立った箱なので、見た目も角張らせて合わせる。丸みが大きいと板が実際より薄く見え、リングが宙で引っかかって見える）
+    { type: 'box', size: [b.width, b.height, b.depth], pos: [0, 0, 0], color: colorOf(b.material), round: 0.03, finish: 'gloss' }
   ];
   // フックの根元の取り付け金具（見た目だけ）：座金と六角ナット
   {

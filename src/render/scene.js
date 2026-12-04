@@ -79,6 +79,29 @@ export function createScene(THREE, canvas) {
   guide.rotation.x = -Math.PI / 2;
   guide.visible = false;
   scene.add(guide);
+  // 板の上に映す分の目印。床の目印（guide）は板の外だけ、こちら（guideOnBoard）は板の上だけを描く
+  //   板のふちをまたぐときは、本物の影のように床と板に分かれて映る
+  const guideOnBoard = new THREE.Mesh(guide.geometry, guide.material.clone());
+  guideOnBoard.visible = false;
+  scene.add(guideOnBoard);
+  const guideClip = { boardInv: { value: new THREE.Matrix4() }, half: { value: new THREE.Vector2(0, 0) } };
+  // 目印の材質に「板の範囲の中だけ／外だけ描く」を足す（mode：1＝中だけ、−1＝外だけ）
+  function clipGuideMaterial(mat, mode) {
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uBoardInv = guideClip.boardInv;
+      sh.uniforms.uHalf = guideClip.half;
+      sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'varying vec3 vGW;\nuniform mat4 uBoardInv;\nuniform vec2 uHalf;\n' + sh.fragmentShader.replace('void main() {',
+        `void main() {
+  vec4 gl = uBoardInv * vec4(vGW, 1.0);
+  bool onBoard = abs(gl.x) <= uHalf.x && abs(gl.z) <= uHalf.y;
+  if (onBoard != ${mode > 0 ? 'true' : 'false'}) discard;`);
+    };
+    mat.customProgramCacheKey = () => 'guideClip' + mode;
+    mat.needsUpdate = true;
+  }
+  clipGuideMaterial(guide.material, -1);
+  clipGuideMaterial(guideOnBoard.material, 1);
 
   // 中心が濃く、外側に向かって透明になる丸い画像（白で作り、色は材質の color で付ける）
   function softDotTexture() {
@@ -341,7 +364,8 @@ export function createScene(THREE, canvas) {
     return [plated.edge, plated.edge, plated.top, plated.bottom, plated.edge, plated.edge];   // +x, −x, +y, −y, +z（正面）, −z
   }
   // 板の色：royal は白い板、それ以外は板の材質の色
-  function boardColor(c) { return theme === 'royal' ? 0xf4f1ec : c; }
+  // 板の色：ロイヤル＝白、キュート＝薄紫、クール＝元の色（青）
+  function boardColor(c) { return theme === 'royal' ? 0xf4f1ec : theme === 'cute' ? 0xd9c6f2 : c; }
   function roundedBox(w, h, d, r) {
     const m = 3, n = 2 + 2 * m;   // 丸める帯に3分割ずつ
     const geo = new THREE.BoxGeometry(w, h, d, n, n, n);
@@ -624,12 +648,23 @@ export function createScene(THREE, canvas) {
     if (theme === 'cool') { guide.scale.set(1.4, 1, 1); return; }   // 長い棒をさらに伸ばす（奥行きの向きのときは画面で縮んで見えるため）   // クール：十字は形を変えずに向きだけ合わせる（長い棒がリングの面の向き）
     guide.scale.set(GUIDE_ELLIPSE.long, GUIDE_ELLIPSE.long * ratio, 1);
   }
-  // 目印を置く高さ：アームの真下が板の上なら板の上面、外なら台の床面
-  function guideHeight(a) {
+  // 目印を置く：床の高さに1枚（板の外だけ描く）、板の上面に1枚（板の上だけ描く）
+  //   板の上の1枚は、板の傾きに合わせて板の上面にぴったり置く
+  const gBoardM = new THREE.Matrix4(), gBoardQ = new THREE.Quaternion(), gLocal = new THREE.Vector3(), gOne = new THREE.Vector3(1, 1, 1);
+  function placeGuide(a) {
     const b = round.preset.board;
-    const t = round.machine.board.translation();
-    const onBoard = Math.abs(a.x - t.x) <= b.width / 2 && Math.abs(a.z - t.z) <= b.depth / 2;
-    return onBoard ? t.y + b.height / 2 + 0.02 : 0.02;
+    const t = round.machine.board.translation(), q = round.machine.board.rotation();
+    gBoardQ.set(q.x, q.y, q.z, q.w);
+    gBoardM.compose(gLocal.set(t.x, t.y, t.z), gBoardQ, gOne);
+    guideClip.boardInv.value.copy(gBoardM).invert();
+    guideClip.half.value.set(b.width / 2, b.depth / 2);
+    guide.position.set(a.x, 0.02, a.z);
+    // 板の上：真下の点を板の座標に直して、上面の高さに置く
+    gLocal.set(a.x, t.y, a.z).applyMatrix4(guideClip.boardInv.value);
+    gLocal.y = b.height / 2 + 0.02;
+    guideOnBoard.position.copy(gLocal.applyMatrix4(gBoardM));
+    guideOnBoard.quaternion.copy(gBoardQ).multiply(guide.quaternion);
+    guideOnBoard.scale.copy(guide.scale);
   }
 
   // 物理を1ステップ進める直前に呼ぶ：今の位置を「1つ前」として覚える
@@ -708,10 +743,11 @@ export function createScene(THREE, canvas) {
     updateGantry(armGroup);
     if (round) updateAim(armGroup);
     if (round) {
-      guide.visible = showGuide;
-      const a = armGroup ? armGroup.position : round.arm.pos;
-      guide.position.set(a.x, guideHeight(a), a.z);
+      guide.visible = guideOnBoard.visible = showGuide;
+      // 影はリングの真下に置く（リングが揺れると影も一緒に動く）。リングがまだないときはアームの真下
+      const a = ringGroup ? ringGroup.position : armGroup ? armGroup.position : round.arm.pos;
       shapeGuide(ringGroup);
+      placeGuide(a);
     }
     // 試験：上のプレイ領域は今のカメラで、下部外装（操作パネル）は「全体」のカメラで描く
     //   全体の構図で止まっているときは、同じ絵なので1回で描く
@@ -873,6 +909,12 @@ export function createScene(THREE, canvas) {
     guide.material.color.set(theme === 'cool' ? 0xffffff : 0x000000);
     guide.material.opacity = theme === 'cool' ? 1 : 0.55;
     guide.material.needsUpdate = true;
+    // 板の上の目印も同じ見た目にする
+    guideOnBoard.material.map = guide.material.map;
+    guideOnBoard.material.color.copy(guide.material.color);
+    guideOnBoard.material.opacity = guide.material.opacity;
+    guideOnBoard.material.needsUpdate = true;
+    applyBadgeTheme();   // 「未獲得」のシールもテーマの絵に
     if (round) {
       setCabinet(round.preset.field);
       for (const tr of tracked) tr.group.traverse(o => {
@@ -994,6 +1036,29 @@ export function createScene(THREE, canvas) {
   // 景品パネル：板の後ろ（移動範囲の奥より後ろ）に立てる。絵は呼び出し側が canvas で渡す
   let prizePanel = null;
   let badgeOn = false;
+  // 「未獲得」のシールの絵（テーマごと）。aspect：縦÷横（画像の大きさと同じ）
+  const BADGE_W = 10;   // シールの横幅（cm）
+  const BADGE = {
+    royal: { url: './assets/badge_unowned_royal.webp', aspect: 453 / 512 },
+    cute: { url: './assets/badge_unowned_cute.webp', aspect: 467 / 512 },
+    cool: { url: './assets/badge_unowned_cool.webp', aspect: 510 / 512 }
+  };
+  const badgeTex = {};
+  function applyBadgeTheme() {
+    if (!prizePanel) return;
+    const badge = prizePanel.userData.badge, b = BADGE[theme] || BADGE.royal;
+    if (!badgeTex[theme]) {
+      const t = new THREE.TextureLoader().load(b.url);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.userData.keep = true;
+      badgeTex[theme] = t;
+    }
+    badge.material.map = badgeTex[theme];
+    badge.material.needsUpdate = true;
+    const bh = BADGE_W * b.aspect;
+    badge.scale.y = b.aspect;
+    badge.position.set(badge.userData.corner.x + BADGE_W / 2, badge.userData.corner.y - bh / 2, 0.3);
+  }
   function setPrizePanel(canvas, field) {
     if (!prizePanel) {
       const W = 30, H = 28;   // 台の奥の壁全体を覆う大きさ
@@ -1004,17 +1069,15 @@ export function createScene(THREE, canvas) {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ toneMapped: false }));
       prizePanel.add(back, face);
       prizePanel.userData.face = face;
-      // 「未獲得!!」のシール：左上の角から少しはみ出して、少し斜めに貼る（未獲得の景品のときだけ表示）
-      const bw = 10, bh = bw * 466 / 512;   // 画像（512×466）と同じ縦横比
-      const badgeTex = new THREE.TextureLoader().load('./assets/badge_unowned.webp');
-      badgeTex.colorSpace = THREE.SRGBColorSpace;
-      const badge = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh),
-        new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true, alphaTest: 0.1, toneMapped: false }));
-      badge.position.set(-W / 2 - 2.7 + bw / 2, H / 2 + 3.2 - bh / 2, 0.3);
+      // 「未獲得」のシール：左上の角から少しはみ出して、少し斜めに貼る（未獲得の景品のときだけ表示）。テーマごとに絵を変える
+      const badge = new THREE.Mesh(new THREE.PlaneGeometry(BADGE_W, BADGE_W),
+        new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.1, toneMapped: false }));
+      badge.userData.corner = { x: -W / 2 - 2.7, y: H / 2 + 3.2 };   // シールの左上を置く場所
       badge.rotation.z = 12 * Math.PI / 180;
       badge.visible = badgeOn;
       prizePanel.add(badge);
       prizePanel.userData.badge = badge;
+      applyBadgeTheme();
       prizePanel.position.y = H / 2 + 0.4;
       scene.add(prizePanel);
     }

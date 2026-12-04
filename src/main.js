@@ -549,7 +549,7 @@ async function boot() {
     showBoxBadge();
     const unl = debug.unlimited;
     hud.innerHTML = `
-      ${training ? '<span class="hud-c">特訓モード：クレジット不要</span>' : `<span class="hud-c">クレジット <b>${unl ? '∞' : progress.credits}</b>${regenText(unl)}</span>`}
+      ${training ? '<span class="hud-c">カスタムモード：クレジット不要</span>' : `<span class="hud-c">クレジット <b>${unl ? '∞' : progress.credits}</b>${regenText(unl)}</span>`}
       <span class="hud-p"><b>${progress.points}</b>pt</span>
 `;
     showEffects();
@@ -593,7 +593,7 @@ async function boot() {
   // 戻り値 { ok, msg, close }（close：画面を閉じてゲームに戻る）
   function useItem(id, arg) {
     const def = itemsMod.findItemDef(id);
-    if (training && def.when === 'ready') return { ok: false, msg: '特訓モード中は使えません' };
+    if (training && def.when === 'ready') return { ok: false, msg: 'カスタムモード中は使えません' };
     if (def.when === 'ready' && !canUseItems()) return { ok: false, msg: 'プレイ中は使えません' };
     const nextStage = round.arm.phase === PHASE.DONE && round.result === 'win';   // 獲得の結果画面（ステージはもう次に進めてある）
     const stars = stageStars(stages, progress.stage);
@@ -1026,7 +1026,7 @@ async function boot() {
   }
 
   function showStageLabel() {
-    stageLabel.textContent = training ? '特訓モード' : `STAGE ${progress.stage + 1}${progress.isCleared(progress.stage) ? ' ✓' : ''}`;
+    stageLabel.textContent = training ? 'カスタム' : `St:${progress.stage + 1}${progress.isCleared(progress.stage) ? ' ✓' : ''}`;   // 短く（9999 まで右のボタンに重ならないように）
   }
   // keepPrize：true＝同じ景品のまま作り直す（「最初から」・調整の適用）
   function restart(keepPrize = true) {
@@ -1209,19 +1209,19 @@ async function boot() {
     const dropText = !d ? '—' : `左右：${lr(d.dx)}　前後：${fb(d.dz)}`;
     const sec = v => v == null ? '—' : `${v.toFixed(2)}秒`;
     const w = r.result === 'win' ? lastWin : null;
-    const title = !w ? '残念！' : w.training ? '特訓モード：獲得！' : w.wrapped ? '全ステージクリア！' : `STAGE ${w.played + 1} クリア！`;
+    const title = !w ? '残念！' : w.training ? 'カスタムモード：獲得！' : w.wrapped ? '全ステージクリア！' : `STAGE ${w.played + 1} クリア！`;
     const btn = !w || w.training ? 'もう一度' : w.wrapped ? 'ステージ1から' : '次のステージへ';
     const prizeRow = !w ? '' : w.training ? `
       <div class="res-prize">
         <div class="res-pic"></div>
-        <div><b>${w.item.name}</b><br>特訓モードなので、マイボックスには入りません</div>
+        <div><b>${w.item.name}</b><br>カスタムモードなので、マイボックスには入りません</div>
       </div>` : `
       <div class="res-prize">
         <div class="res-pic"></div>
         <div><b>${w.item.name}</b> <span class="stars">${'★'.repeat(w.item.rarity)}</span><br>
         ${w.isNew ? '<span class="res-new">NEW！ マイボックスに入りました</span>' : `ダブり：<b>＋${w.points}pt</b>`}
         ${w.completedCat ? `<br><span class="res-new">${w.completedCat.name} コンプリート！ カードパック＋1</span>` : ''}
-        ${w.allComplete ? `<br><span class="res-new">全コンプリート！${w.trainingNew ? ' 特訓モードが開放されました（右上の「特訓」）。' : ''}${w.nextRound != null ? `ラウンド${w.nextRound + 1}に進みます` : ''}</span>` : ''}</div>
+        ${w.allComplete ? `<br><span class="res-new">全コンプリート！${w.trainingNew ? ' カスタムモードが開放されました（右上の「カスタム」）。' : ''}${w.nextRound != null ? `ラウンド${w.nextRound + 1}に進みます` : ''}</span>` : ''}</div>
       </div>`;
     const refundRow = refunded ? '<div class="res-row res-new">🔁 リトライ券：クレジットが1戻りました</div>' : '';
     resultEl.innerHTML = `
@@ -1247,7 +1247,7 @@ async function boot() {
     if (w.allComplete) {
       sound.sfx('grand');
       const rewards = [pack];
-      if (w.trainingNew) rewards.push({ icon: '🎯', title: '特訓モード 開放', text: '右上の「特訓」ボタンから、好きな設定で遊べます' });
+      if (w.trainingNew) rewards.push({ icon: '🎯', title: 'カスタムモード 開放', text: '右上の「カスタム」ボタンから、好きな設定で遊べます' });
       celebrate({
         kind: 'grand', theme, label: 'ALL CATEGORIES', title: 'COMPLETE', sub: '全コンプリート おめでとう！',
         rewards,

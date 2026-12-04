@@ -6,6 +6,7 @@
 // 判定は上がりきる前に確定することがある（finish()）
 // 位置で動かすキネマティック物体。加速・減速があるので鎖とリングが揺れる
 // =============================================================
+import { PLAY_Z } from './world.js';
 
 export const PHASE = {
   READY: 'ready',          // ①待ち
@@ -37,7 +38,9 @@ export class Arm {
     this.dirX = this.f.startSide === 'right' ? -1 : 1;
     this.startX = this.dirX > 0 ? this.f.xMin : this.f.xMax;
     this.endX = this.dirX > 0 ? this.f.xMax : this.f.xMin;
-    this.pos = { x: this.startX, y: homeY, z: this.f.zFront };
+    // 手前の位置（初期位置）は、台と一緒に奥へずらす（PLAY_Z：world.js）。奥の限界（zBack）はずらさない
+    this.zFront = this.f.zFront + PLAY_Z;
+    this.pos = { x: this.startX, y: homeY, z: this.zFront };
     this.vel = { x: 0, y: 0, z: 0 };
     this.phase = PHASE.READY;
     this.timer = 0;
@@ -172,10 +175,10 @@ export class Arm {
         break;
       case PHASE.RETURN_Z:
         // 手前（zFront）へ。止まり際は減速して目標でぴったり止まる
-        this.vel.z = this.approach(this.vel.z, this.stopSpeed(p.speedZ, f.zFront - this.pos.z), dt);
+        this.vel.z = this.approach(this.vel.z, this.stopSpeed(p.speedZ, this.zFront - this.pos.z), dt);
         // あと1回分の移動で届く距離に入ったら、ぴったり止める（目標の前後を行ったり来たりして止まらないのを防ぐ）
-        if (Math.abs(f.zFront - this.pos.z) <= Math.abs(this.vel.z) * dt + 0.01) {
-          this.pos.z = f.zFront; this.vel.z = 0;
+        if (Math.abs(this.zFront - this.pos.z) <= Math.abs(this.vel.z) * dt + 0.01) {
+          this.pos.z = this.zFront; this.vel.z = 0;
           this.setPhase(PHASE.RETURN_X);
         }
         break;

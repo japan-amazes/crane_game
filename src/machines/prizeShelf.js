@@ -5,7 +5,7 @@
 // 手前の取り出し口（床の穴）に落ちたら獲得
 // 初期位置が左（①で右へ）の台は板の左側に、右の台は右側に置く（side = −1 / +1）。リングの初期位置が取り出し口の真上になる
 // =============================================================
-import { GROUP, groups, quatAxisAngle, rotateVec } from '../physics/world.js';
+import { GROUP, groups, quatAxisAngle, rotateVec, PLAY_Z } from '../physics/world.js';
 
 // 置き場所と大きさ（cm）。side を掛けて左右を反転する
 export const SHELF = {
@@ -28,14 +28,14 @@ export const SHELF = {
 // 床の穴の範囲（台を作る前に必要）。倒れながら落ちる箱が飛び越えないよう、手前に長めに開ける
 export function shelfHole(side) {
   const x = SHELF.netX * side, hw = SHELF.hole.w / 2;
-  return { x0: x - hw, x1: x + hw, z0: SHELF.hole.z0, z1: SHELF.hole.z1 };
+  return { x0: x - hw, x1: x + hw, z0: SHELF.hole.z0 + PLAY_Z, z1: SHELF.hole.z1 + PLAY_Z };   // PLAY_Z：台を筐体の中で奥へずらす量（world.js）
 }
 
 export function createPrizeShelf(RAPIER, world, preset, machine, side) {
   const S = SHELF;
   const b = preset.board;
   const hx = S.netX * side;
-  const hz = S.netZ + S.netD / 2;          // 支点（網の手前のふち）
+  const hz = S.netZ + PLAY_Z + S.netD / 2;          // 支点（網の手前のふち）。PLAY_Z：台を筐体の中で奥へずらす量（world.js）
   const hy = S.netTop;
 
   // ---- 網（支点まわりに傾くキネマティック）----
@@ -51,7 +51,7 @@ export function createPrizeShelf(RAPIER, world, preset, machine, side) {
   // ---- 景品の箱 ----
   const [bw, bh, bd] = S.box;
   const box = world.createRigidBody(
-    RAPIER.RigidBodyDesc.dynamic().setTranslation(hx, hy + bh / 2 + 0.01, S.boxZ).setCcdEnabled(true).setAngularDamping(0.2)
+    RAPIER.RigidBodyDesc.dynamic().setTranslation(hx, hy + bh / 2 + 0.01, S.boxZ + PLAY_Z).setCcdEnabled(true).setAngularDamping(0.2)
       .setCanSleep(false)   // 網が傾き始めたときに眠ったまま動かない、を防ぐ
   );
   world.createCollider(
@@ -152,7 +152,7 @@ export function createPrizeShelf(RAPIER, world, preset, machine, side) {
     ]
   };
   // 網の下の支え（固定の見た目だけ）
-  const legsBody = { translation: () => ({ x: hx, y: 0, z: S.netZ }), rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }) };
+  const legsBody = { translation: () => ({ x: hx, y: 0, z: S.netZ + PLAY_Z }), rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }) };
   const legs = { body: legsBody, parts: [] };
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     // 脚：銀色の丸い棒＋床に当たる丸い足

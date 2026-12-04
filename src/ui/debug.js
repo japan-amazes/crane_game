@@ -100,7 +100,7 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
     inputs = {};
     container.innerHTML = '';
     const head = el('div', 'dbg-head');
-    head.innerHTML = '<div class="dbg-title"><b>特訓</b></div><span class="dbg-sub">好きな設定で遊べます。特訓モードの間はクレジットを使いません。取った景品はマイボックスに入らず、ステージも進みません</span>';
+    head.innerHTML = '<div class="dbg-title"><b>カスタム</b></div><span class="dbg-sub">好きな設定で遊べます。カスタムモードの間はクレジットを使いません。取った景品はマイボックスに入らず、ステージも進みません</span>';
     container.appendChild(head);
     // 一番上の小さいボタン：「初期値」（全項目を初期値に戻す）・「閉じる」
     const btns = el('div', 'dbg-buttons');
@@ -131,7 +131,7 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
     {
       const start = el('button', 'big dbg-return dbg-start');
       start.hidden = isTraining();
-      start.textContent = '保存した設定で特訓を始める';
+      start.textContent = '保存した設定でカスタムを始める';
       start.addEventListener('click', () => { enterTraining(); onApply(); });
       container.appendChild(start);
       const ret = el('button', 'big dbg-return dbg-back-normal');

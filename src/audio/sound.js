@@ -46,8 +46,9 @@ export function createSound() {
   let ownUrl = null;
   const loopPlayers = {};   // url → 部品
   let bgmDuck = 1;         // 録画中に BGM を下げる分（1＝そのまま）
-  const MASTER_VOL = 0.6;   // 全体の音量（master と同じ）。専用の部品はゲームの音の仕組みを通らないので、ここで掛ける
-  let fxOut = null, fxVerb = null, fxComp = null;   // fxComp：カードパックの音の出口（録画で使う）
+  // 全体の音量。ほかのゲームアプリより大きかったので、前の 0.6 の 1/3 にした
+  const MASTER_VOL = 0.2;   // 全体の音量（master と同じ）。専用の部品はゲームの音の仕組みを通らないので、ここで掛ける
+  let fxOut = null, fxVerb = null, fxComp = null, fxEnd = null;   // fxEnd：カードパックの音の最後の音量   // fxComp：カードパックの音の出口（録画で使う）
   let bgmOut = null;   // BGM の出口（リミッターの後。録画で BGM だけ音量を変えるために使う）
   let capDest = null, capNodes = [];   // 録画用：ゲームの音をまとめて取り出す口と、つないだ部品   // カードパックの音用（左右の広がり・残響・音割れ防止つき）
   const waves = {};
@@ -69,7 +70,7 @@ export function createSound() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = 0.6; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = MASTER_VOL; master.connect(ctx.destination);
     // BGM の出口に、大きすぎる音だけを抑える仕組み（リミッター）。曲ごとに音量を上げても割れないように
     const bgmLimit = bgmOut = ctx.createDynamicsCompressor();
     bgmLimit.threshold.value = -3; bgmLimit.knee.value = 3; bgmLimit.ratio.value = 20;
@@ -78,7 +79,8 @@ export function createSound() {
     bgmGain = ctx.createGain(); bgmGain.gain.value = bgmLevelNow(); bgmGain.connect(bgmLimit);
     sfxGain = ctx.createGain(); sfxGain.gain.value = SFX_VOLUME * settings.sfxVol; sfxGain.connect(master);
     // カードパックの音の出口：音割れを防ぐ圧縮 → 出口。残響（約1.4秒の響き）を少し混ぜる
-    fxComp = ctx.createDynamicsCompressor(); fxComp.threshold.value = -14; fxComp.ratio.value = 4; fxComp.connect(ctx.destination);
+    fxComp = ctx.createDynamicsCompressor(); fxComp.threshold.value = -14; fxComp.ratio.value = 4;
+    fxEnd = ctx.createGain(); fxEnd.gain.value = 1 / 3; fxComp.connect(fxEnd); fxEnd.connect(ctx.destination);   // 全体の音量を下げた分（1/3）
     const fxMaster = ctx.createGain(); fxMaster.gain.value = 0.68; fxMaster.connect(fxComp);
     fxOut = ctx.createGain(); fxOut.gain.value = 0.8; fxOut.connect(fxMaster);
     const irLen = Math.floor(ctx.sampleRate * 1.4), ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
@@ -459,8 +461,8 @@ export function createSound() {
     const bgm = ctx.createGain(); bgm.gain.value = bgmLevel; bgm.connect(mix);
     sfxGain.connect(mix);
     bgmOut.connect(bgm);
-    fxComp.connect(capDest);
-    capNodes.push([sfxGain, mix], [bgmOut, bgm], [fxComp, capDest], [mix], [bgm]);
+    fxEnd.connect(capDest);
+    capNodes.push([sfxGain, mix], [bgmOut, bgm], [fxEnd, capDest], [mix], [bgm]);
     // クールの曲は別の音の仕組みで鳴っているので、その音をこちらに引き込む（全体の音量は掛かっているので、BGM の大きさだけ掛ける）
     if (ownUrl && loopPlayers[ownUrl]) {
       const st = loopPlayers[ownUrl].tapStream();
@@ -494,7 +496,7 @@ export function createSound() {
     for (const k in loopPlayers) loopPlayers[k].reset();
     if (ctx) {
       try { ctx.close(); } catch { /* 閉じ済み */ }
-      ctx = null; master = null; bgmGain = null; sfxGain = null; fxOut = null; fxVerb = null; fxComp = null; bgmOut = null; noiseBuf = null;
+      ctx = null; master = null; bgmGain = null; sfxGain = null; fxOut = null; fxVerb = null; fxComp = null; fxEnd = null; bgmOut = null; noiseBuf = null;
     }
   }
   // 戻ったとき：新しい音の仕組みを作り、今のテーマの曲を頭から鳴らす（Web 版で音を出せないときは、画面に触れたときに鳴る）

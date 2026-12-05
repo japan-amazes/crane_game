@@ -339,18 +339,24 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
 
   // ---- ステージ一覧 ----
   // 先頭（いちばん先まで進んだステージ）と、スキップして未クリアのステージを並べる
+  // ステージを選ぶと CM が流れて、見終わったらそのステージに移る。今いるステージは押せない（グレー）
   function showStages() {
     const un = progress.unclearedBefore();
     const list = un.slice(-300).reverse();   // 多すぎるときは新しい方から300個
     open(`
       <div class="m-head"><b>ステージ</b><button class="m-x" data-close>×</button></div>
+      <div class="m-sum">CM視聴でスキップしたステージを再挑戦出来ます</div>
       <div class="m-rsel"><span>ラウンド選択</span>${ROUNDS.map((_, r) =>
         `<button data-pick-round="${r}" class="${r === progress.round ? 'on' : ''}" ${progress.canPlayRound(r) ? '' : 'disabled'}>${r + 1}</button>`).join('')}</div>
       <div class="m-sum">クリア ${progress.clearedCount()} ／ いちばん先 STAGE ${progress.frontier + 1}</div>
-      <button class="big m-front" data-stage="${progress.frontier}">いちばん先（STAGE ${progress.frontier + 1}）へ</button>
+      <button class="big m-front" data-stage="${progress.frontier}" ${progress.frontier === progress.stage ? 'disabled' : ''}>いちばん先（STAGE ${progress.frontier + 1}）へ</button>
       <div class="m-sub">未クリアのステージ（${un.length}）${un.length > list.length ? `　新しい方から${list.length}個を表示` : ''}</div>
-      <div class="m-stages">${list.length ? list.map(i => `<button data-stage="${i}" class="${i === progress.stage ? 'on' : ''}">STAGE ${i + 1}</button>`).join('') : '<div class="m-empty">ありません</div>'}</div>`);
-    root.querySelectorAll('[data-stage]').forEach(b => b.addEventListener('click', () => { close(); onPickStage(Number(b.dataset.stage)); }));
+      <div class="m-stages">${list.length ? list.map(i => `<button data-stage="${i}" class="${i === progress.stage ? 'on' : ''}" ${i === progress.stage ? 'disabled' : ''}>STAGE ${i + 1}</button>`).join('') : '<div class="m-empty">ありません</div>'}</div>`);
+    root.querySelectorAll('[data-stage]').forEach(b => b.addEventListener('click', () => {
+      const i = Number(b.dataset.stage);
+      if (i === progress.stage) return;   // 今いるステージ（押せない）
+      showAdThen(() => onPickStage(i));
+    }));
     // ラウンドを切り替える：そのラウンドの、前に遊んでいたステージから続ける。画面はそのラウンドのステージに作り直す
     root.querySelectorAll('[data-pick-round]').forEach(b => b.addEventListener('click', () => {
       const r = Number(b.dataset.pickRound);
@@ -375,6 +381,23 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
       root.querySelector('.m-ad').innerHTML = `<b>＋${added} クレジット</b><button class="big" data-close>OK</button>`;
       root.querySelector('[data-close]').addEventListener('click', () => { close(); if (onDone) onDone(); });
     };
+    if (t <= 0) { finish(); return; }
+    const timer = setInterval(() => {
+      t--;
+      if (t > 0) { tEl.textContent = t; return; }
+      clearInterval(timer);
+      finish();
+    }, 1000);
+  }
+
+  // CMを見てから何かをする（ステージの移動など。クレジットは増えない）。見終わったら onDone
+  function showAdThen(onDone) {
+    let t = AD_SECONDS;
+    open(`
+      <div class="m-head"><b>広告（仮）</b></div>
+      <div class="m-ad">ここに広告が表示されます<div class="m-ad-t">${t}</div></div>`);
+    const tEl = root.querySelector('.m-ad-t');
+    const finish = () => { close(); onDone(); };
     if (t <= 0) { finish(); return; }
     const timer = setInterval(() => {
       t--;
@@ -459,5 +482,5 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     }));
   }
 
-  return { showBox: () => { boxView = progress.round; showBox(); }, showAlert, showShop, showNameInput, showMissions, showMissionClear, showNotice, showStages, showAd, showNoCredit, showRoundPick, showSettings, close, prizeCanvas, get isOpen() { return !root.hidden; } };
+  return { showBox: () => { boxView = progress.round; showBox(); }, showAlert, showShop, showNameInput, showMissions, showMissionClear, showNotice, showStages, showAd, showAdThen, showNoCredit, showRoundPick, showSettings, close, prizeCanvas, get isOpen() { return !root.hidden; } };
 }

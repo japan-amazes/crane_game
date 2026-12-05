@@ -379,6 +379,10 @@ async function boot() {
   let pendingFilter = null;   // 獲得の結果画面で使った景品の券：次のステージの景品に使う
   // filter：選べる景品をしぼる（カテゴリー指定券・未所持確定券）
   // 券を使っていなければ、このステージで保存してある景品を出す（再起動やスキップしてから戻っても変わらない）
+  // ★ごとに、直前に出た景品を覚えておく（新しく選ぶときに外して、同じ景品が続かないようにする）。端末に保存する
+  const LAST_PRIZE_KEY = 'crane.lastPrize.v1';
+  let lastPrize = {};
+  try { lastPrize = JSON.parse(localStorage.getItem(LAST_PRIZE_KEY) || '{}') || {}; } catch { /* 保存できない環境 */ }
   function newPrize(filter) {
     if (!filter && pendingFilter) filter = pendingFilter;
     pendingFilter = null;
@@ -386,8 +390,10 @@ async function boot() {
     const kept = !filter && prizeMod.findItem(progress.savedPrize());
     if (kept && kept.rarity === stars) prize = kept;
     else {
-      prize = prizeMod.drawPrize(stars, Math.random, filter);
+      prize = prizeMod.drawPrize(stars, Math.random, filter, lastPrize[stars]);
       progress.setPrize(prize.id);
+      lastPrize[stars] = prize.id;
+      try { localStorage.setItem(LAST_PRIZE_KEY, JSON.stringify(lastPrize)); } catch { /* 保存できない環境 */ }
     }
     view.setPrizePanel(prizePanelCanvas(prize), debug.currentPreset().field);
     view.setPrizeBoxArt(prizeBoxArt(prize));
@@ -1113,6 +1119,8 @@ async function boot() {
     if (next === PHASE.DESCEND) sound.sfx('descend');
     if (next === PHASE.ASCEND) sound.sfx('ascend');
     if (next === PHASE.DONE) sound.sfx(round.result === 'win' ? 'win' : 'lose');
+    // 失敗の回数を数える（カスタムモード・チュートリアルは数えない）。5回で「CMを見て次のステージへ」が使える
+    if (next === PHASE.DONE && !tutorialActive && !training && round.result === 'lose') progress.addFail();
     if (next === PHASE.DONE && !tutorialActive) showResult(round);   // チュートリアル中は結果の画面を出さない
     if (next === PHASE.MOVE_X && playTheme == null) missionsOnPlayStart();
     if (next === PHASE.DONE) { if (tutorialActive) playTheme = playCam = null; else missionsOnPlayDone(); }   // チュートリアル中のことはミッションに数えない
@@ -1231,6 +1239,15 @@ async function boot() {
         ${w.completedCat ? `<br><span class="res-new">${w.completedCat.name} コンプリート！ カードパック＋1</span>` : ''}
         ${w.allComplete ? `<br><span class="res-new">全コンプリート！${w.trainingNew ? ' カスタムモードが開放されました（右上の「カスタム」）。' : ''}${w.nextRound != null ? `ラウンド${w.nextRound + 1}に進みます` : ''}</span>` : ''}</div>
       </div>`;
+    // 一番先のステージで失敗したとき：5回失敗するまでは「次のステージへ」はグレー、5回で「CMを見て次のステージへ」
+    //   飛ばしたステージに再挑戦しているときは出さない（離れたいときは「ステージ」画面から CM を見て移る）
+    const SKIP_FAILS = 5;
+    const canSkipArea = !w && !training && progress.atFrontier;
+    const leftFails = Math.max(0, SKIP_FAILS - progress.failCount);
+    const skipBtn = !canSkipArea ? '' : leftFails > 0
+      ? '<button id="btnSkip" class="big" disabled>次のステージへ</button>'
+      : '<button id="btnSkip" class="big">CMを見て<br>次のステージへ</button>';
+    const skipNote = canSkipArea && leftFails > 0 ? `<div class="res-row res-note">あと${leftFails}回失敗でCMを見て移れます</div>` : '';
     const refundRow = refunded ? '<div class="res-row res-new">🔁 リトライ券：クレジットが1戻りました</div>' : '';
     resultEl.innerHTML = `
       <div class="res-title ${r.result}">${title}</div>
@@ -1239,12 +1256,12 @@ async function boot() {
       <div class="res-row">下降した地点（フックの先から）：${dropText}</div>
       <div class="res-row">① 押していた時間：${sec(r.press.x)}</div>
       <div class="res-row">② 押していた時間：${sec(r.press.z)}</div>
-      <div class="res-btns"><button id="btnAgain" class="big">${btn}</button>${w || training ? '' : '<button id="btnSkip" class="big">別のステージへ</button>'}</div>`;
+      <div class="res-btns"><button id="btnAgain" class="big">${btn}</button>${skipBtn}</div>${skipNote}`;
     resultEl.hidden = false;
     if (w) resultEl.querySelector('.res-pic').appendChild(screens.prizeCanvas(w.item, 56));
     document.getElementById('btnAgain').addEventListener('click', again);
     const skip = document.getElementById('btnSkip');
-    if (skip) skip.addEventListener('click', () => { progress.skipStage(); goStage(progress.stage); });
+    if (skip && !skip.disabled) skip.addEventListener('click', () => screens.showAdThen(() => { progress.skipStage(); goStage(progress.stage); }));
     if (w && w.completedCat) setTimeout(() => showComplete(w), 1300);   // 獲得の音のあとにお祝い
   }
 

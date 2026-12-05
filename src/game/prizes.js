@@ -166,9 +166,11 @@ export function findCategory(id) { return ROUNDS.flat().find(c => c.id === id); 
 
 // 抽選：今のラウンドの、指定した★の品の中から等確率
 // filter：さらにしぼる条件（カテゴリー指定券・未所持確定券）。しぼって1つもなければ★だけで選ぶ
-export function drawPrize(stars, rand = Math.random, filter = null) {
+// excludeId：候補から外す景品（直前に出たのと同じ景品が続かないように）。外すと候補が無くなるときは外さない
+export function drawPrize(stars, rand = Math.random, filter = null, excludeId = null) {
   let pool = ITEMS.filter(it => it.rarity === stars);
   if (filter && pool.some(filter)) pool = pool.filter(filter);
+  if (excludeId && pool.some(it => it.id !== excludeId)) pool = pool.filter(it => it.id !== excludeId);
   return pool[Math.floor(rand() * pool.length)];
 }
 

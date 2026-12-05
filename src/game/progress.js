@@ -23,6 +23,7 @@ function today() {
 export function createProgress(stageTotal) {
   let st = {
     stage: 0,          // 今のステージ（0始まり）
+    failN: 0,          // 今のステージで続けて失敗した回数（ステージを移ったら0に戻す）
     frontier: 0,       // いちばん先まで進んだステージ
     cleared: [],       // クリア済みのステージ番号
     box: {},           // 景品ID → 取った回数
@@ -243,7 +244,12 @@ export function createProgress(stageTotal) {
     setPrize(id) { if (id) st.prizes[st.stage] = id; else delete st.prizes[st.stage]; save(); },
 
     // ---- ステージ ----
-    goStage(i) { st.stage = clamp(i); st.frontier = Math.max(st.frontier, st.stage); save(); },
+    goStage(i) { st.stage = clamp(i); st.frontier = Math.max(st.frontier, st.stage); st.failN = 0; save(); },
+    // 今のステージで続けて失敗した回数（5回で「CMを見て次のステージへ」が使える）
+    get failCount() { return st.failN || 0; },
+    addFail() { st.failN = (st.failN || 0) + 1; save(); },
+    // 今いるのが一番先のステージか（飛ばしたステージに再挑戦しているときは false）
+    get atFrontier() { return st.stage >= st.frontier; },
     resetAll() {
       st.stage = 0; st.frontier = 0; clearedSet.clear(); save();
     },
@@ -255,15 +261,17 @@ export function createProgress(stageTotal) {
       const wrapped = next >= stageTotal;
       st.stage = wrapped ? 0 : next;
       st.frontier = wrapped ? st.frontier : Math.max(st.frontier, st.stage);
+      st.failN = 0;
       save();
       if (st.frontier >= 2) achieve('stage3');   // ステージ3（番号2）まで進んだ
       return { wrapped };
     },
-    // 「別のステージへ」：先頭なら次へ進む、前のステージからなら先頭へ戻る
+    // 「次のステージへ」（CMを見る・ステージスキップ券）：先頭なら次へ進む、前のステージからなら先頭へ戻る
     skipStage() {
       const next = st.stage >= st.frontier ? st.stage + 1 : st.frontier;
       st.stage = next >= stageTotal ? 0 : next;
       st.frontier = Math.max(st.frontier, st.stage);
+      st.failN = 0;
       save();
     },
 

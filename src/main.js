@@ -14,6 +14,8 @@ import { ROUND } from './game/prizes.js';   // 今遊んでいるラウンド（
 import { applyChainRatio } from './game/chainRange.js';
 import { celebrate } from './ui/celebrate.js';
 import { startTitleMusic } from './audio/titleMusic.js';
+import { adTotal, adCounts, resetAdCount, AD_KINDS } from './game/adCount.js';   // テスト用：CMを見た回数
+import { logPlay, stageLogText, resetStageLog } from './game/stageLog.js';   // テスト用：各ステージを何回でクリアできたか
 import { createTutorialOverlay } from './ui/tutorial.js';
 
 // トップ画面：START を押したらフェードして消す（ゲームの準備は後ろで進める）
@@ -328,7 +330,7 @@ async function boot() {
       } catch { /* 保存できない環境 */ }
       setTimeout(() => location.reload(), 300);   // アプリ版：アプリ専用の保存場所から消し終わるのを少し待つ
     },
-    { dev: DEV_MODE, onRetry: () => restart(true), stageName: () => `STAGE ${progress.stage + 1}`, isTraining: () => training, setTraining: on => { training = on; updatePrizeBadge(); if (round) { setStatus(); showStageLabel(); } },
+    { dev: DEV_MODE, adCount: { counts: adCounts, kinds: AD_KINDS, reset: () => { resetAdCount(); showHud(); } }, stageLog: { text: stageLogText, reset: resetStageLog }, onRetry: () => restart(true), stageName: () => `STAGE ${progress.stage + 1}`, isTraining: () => training, setTraining: on => { training = on; updatePrizeBadge(); if (round) { setStatus(); showStageLabel(); } },
       // 開発用：周回の切り替え（マイボックスは消さない）。フック・景品・板のすべりにくさをその周のものにして、今のステージをやり直す
       getRound: () => progress.round,
       setRound: i => { progress.devSetRound(i); debug.setBase(stageBase()); restart(false); updatePrizeBadge(); } });
@@ -557,6 +559,7 @@ async function boot() {
     hud.innerHTML = `
       ${training ? '<span class="hud-c">カスタムモード：クレジット不要</span>' : `<span class="hud-c">クレジット <b>${unl ? '∞' : progress.credits}</b>${regenText(unl)}</span>`}
       <span class="hud-p"><b>${progress.points}</b>pt</span>
+      ${DEV_MODE ? `<span class="hud-cm">CM <b>${adTotal()}</b>回</span>` : ''}
 `;
     showEffects();
   }
@@ -1100,6 +1103,8 @@ async function boot() {
   function onPhase(next) {
     if (next === PHASE.DONE) creditSpent = false;   // 結果が出たら、そのプレイは終わり（返さない）
     if (next === PHASE.DONE) stopRecSoon();          // 録画していたら、2秒後に止める
+    // テスト用：各ステージを何回でクリアできたかの記録（クリアでステージが進む前に記録する）
+    if (next === PHASE.DONE && !training && !tutorialActive) logPlay(progress.round, progress.stage, round.result === 'win');
     if (next === PHASE.DONE) {
       refunded = !training && round.result !== 'win' && paid && !debug.unlimited && progress.refundRetry();
       if (training) lastWin = round.result === 'win' ? { training: true, item: prize } : null;   // 特訓モード：記録しない
@@ -1261,7 +1266,7 @@ async function boot() {
     if (w) resultEl.querySelector('.res-pic').appendChild(screens.prizeCanvas(w.item, 56));
     document.getElementById('btnAgain').addEventListener('click', again);
     const skip = document.getElementById('btnSkip');
-    if (skip && !skip.disabled) skip.addEventListener('click', () => screens.showAdThen(() => { progress.skipStage(); goStage(progress.stage); }));
+    if (skip && !skip.disabled) skip.addEventListener('click', () => screens.showAdThen(() => { progress.skipStage(); goStage(progress.stage); }, 'skip'));
     if (w && w.completedCat) setTimeout(() => showComplete(w), 1300);   // 獲得の音のあとにお祝い
   }
 

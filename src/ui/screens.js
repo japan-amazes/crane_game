@@ -6,6 +6,7 @@ import { NAME_MAX, nameWidth, clipName, checkName } from '../game/playerName.js'
 import { MISSIONS, findMission } from '../game/missions.js';
 import { CATEGORIES, ROUND, ROUNDS, ROUND_SOON, paintPrize, DUP_POINTS } from '../game/prizes.js';
 import { ITEMS, PACK_CARDS, CARD_IMG, iconTag } from '../game/items.js';
+import { addAdCount } from '../game/adCount.js';   // テスト用：CMを見た回数
 
 // canUseReady()：①を押す前か（プレイ中に使えないアイテムの判定）
 // onUseItem(id, arg)：アイテムを使う（ゲーム側で処理）。戻り値 { ok, msg, alert }（alert は小さな画面で出すお知らせ）
@@ -355,7 +356,7 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     root.querySelectorAll('[data-stage]').forEach(b => b.addEventListener('click', () => {
       const i = Number(b.dataset.stage);
       if (i === progress.stage) return;   // 今いるステージ（押せない）
-      showAdThen(() => onPickStage(i));
+      showAdThen(() => onPickStage(i), 'move');
     }));
     // ラウンドを切り替える：そのラウンドの、前に遊んでいたステージから続ける。画面はそのラウンドのステージに作り直す
     root.querySelectorAll('[data-pick-round]').forEach(b => b.addEventListener('click', () => {
@@ -378,6 +379,7 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
     const tEl = root.querySelector('.m-ad-t');
     const finish = () => {
       const added = progress.addCredit(AD_CREDITS);   // 上限（10、回復上限アップ中は15）まで
+      addAdCount('credit');
       root.querySelector('.m-ad').innerHTML = `<b>＋${added} クレジット</b><button class="big" data-close>OK</button>`;
       root.querySelector('[data-close]').addEventListener('click', () => { close(); if (onDone) onDone(); });
     };
@@ -391,13 +393,14 @@ export function createScreens({ progress, onPickStage, onPickRound, canUseReady,
   }
 
   // CMを見てから何かをする（ステージの移動など。クレジットは増えない）。見終わったら onDone
-  function showAdThen(onDone) {
+  //   kind：CM回数の種類（'skip'＝次のステージへ / 'move'＝ステージ画面から移る）
+  function showAdThen(onDone, kind) {
     let t = AD_SECONDS;
     open(`
       <div class="m-head"><b>広告（仮）</b></div>
       <div class="m-ad">ここに広告が表示されます<div class="m-ad-t">${t}</div></div>`);
     const tEl = root.querySelector('.m-ad-t');
-    const finish = () => { close(); onDone(); };
+    const finish = () => { addAdCount(kind); close(); onDone(); };
     if (t <= 0) { finish(); return; }
     const timer = setInterval(() => {
       t--;

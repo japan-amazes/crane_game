@@ -167,6 +167,48 @@ export function createDebugPanel(container, basePreset, onApply, heightInfo, onS
       container.appendChild(rr);
     }
 
+    // テスト用：CMを見た回数（合計と内訳）と、0に戻すボタン
+    if (dev && opts.adCount) {
+      const ac = opts.adCount;
+      const row = el('div', 'dbg-row dbg-adcount');
+      row.innerHTML = '<span class="dbg-label">CM視聴回数（テスト用）</span><span class="dbg-ac-v"></span><button type="button">CM回数リセット</button>';
+      const v = row.querySelector('.dbg-ac-v');
+      const show = () => {
+        const c = ac.counts();
+        const total = Object.values(c).reduce((a, b) => a + b, 0);
+        v.innerHTML = `合計 <b>${total}</b>回（` + Object.keys(ac.kinds).map(k => `${ac.kinds[k]} ${c[k]}`).join('・') + '）';
+      };
+      show();
+      setInterval(() => { if (!container.hidden) show(); }, 1000);   // 開いている間は表示しなおす
+      row.querySelector('button').addEventListener('click', () => {
+        if (!window.confirm('CMを見た回数を0に戻します。よろしいですか？')) return;
+        ac.reset(); show();
+      });
+      container.appendChild(row);
+    }
+
+    // テスト用：各ステージを何回でクリアできたかの記録（一覧・コピー・リセット）
+    if (dev && opts.stageLog) {
+      const sl = opts.stageLog;
+      const row = el('div', 'dbg-row dbg-stagelog');
+      row.innerHTML = '<span class="dbg-label">ステージごとのクリア回数（テスト用）</span><pre class="dbg-sl-v"></pre><div class="dbg-sl-btns"><button type="button" data-copy>記録をコピー</button><button type="button" data-reset>ログリセット</button></div>';
+      const v = row.querySelector('.dbg-sl-v');
+      const show = () => { v.textContent = sl.text() || 'まだ記録はありません'; };
+      show();
+      setInterval(() => { if (!container.hidden) show(); }, 1000);   // 開いている間は表示しなおす
+      const copyBtn = row.querySelector('[data-copy]');
+      copyBtn.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(sl.text()); copyBtn.textContent = 'コピーしました'; }
+        catch { copyBtn.textContent = 'コピーできませんでした'; }
+        setTimeout(() => { copyBtn.textContent = '記録をコピー'; }, 1500);
+      });
+      row.querySelector('[data-reset]').addEventListener('click', () => {
+        if (!window.confirm('ステージごとのクリア回数の記録を消します。よろしいですか？')) return;
+        sl.reset(); show();
+      });
+      container.appendChild(row);
+    }
+
     // 最初の状態に戻す（テスト用）：アプリを初めて開いたときの状態にして、トップ画面からやり直す
     if (onStageReset && dev) {
       const resetAll = el('button', 'dbg-reset-all');
